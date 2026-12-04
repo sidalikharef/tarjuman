@@ -1257,7 +1257,7 @@ class SettingsWindow(Gtk.Window):
                 row['remove'].set_visible(False)
                 row['bar'].set_visible(False)
             row['detail'].set_text(detail)
-        ready = [m.id for m in self.model_rows if model_status(self.model_rows[m]['spec'], states.get(m)) == 'ready']
+        ready = [mid for mid, row in self.model_rows.items() if model_status(row['spec'], states.get(mid)) == 'ready']
         self.local_status.set_text(L('已安装模型：') + (', '.join(ready) if ready else L('无')))
         # health / directions
         stt_ok = any(x in ready for x in ('small','base','medium'))
