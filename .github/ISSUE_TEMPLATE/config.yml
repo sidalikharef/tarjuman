@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security report
+    url: https://github.com/sidalikharef/tarjuman/security/advisories/new
+    about: Report vulnerabilities privately. Never include keys or meeting content.
+  - name: Documentation
+    url: https://github.com/sidalikharef/tarjuman#readme
+    about: Read the setup, platform and privacy notes first.

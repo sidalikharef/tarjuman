@@ -1,0 +1,43 @@
+name: Feature request
+description: Suggest a user-visible change or a new platform capability
+title: "[feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tarjuman is Fedora/Linux-first while the ports catch up with the upstream Mac reference. Describe the user problem before the implementation.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Fedora / Linux
+        - macOS
+        - Windows
+        - Android
+        - iPhone / iPad
+        - Website
+        - All platforms
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Who is blocked, and in what situation?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+      description: What should the user see or be able to do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false
