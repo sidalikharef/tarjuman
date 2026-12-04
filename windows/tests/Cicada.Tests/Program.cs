@@ -47,17 +47,17 @@ static class Tests
         Equal(SetupPlan.Step.Upgrade, SetupPlan.Decide(false, download, home, "1.3.9", "1.4.0"), "older installed: upgrade");
         Equal(SetupPlan.Step.Open, SetupPlan.Decide(false, download, home, "1.4.0", "1.4.0"), "same version: open it");
         Equal(SetupPlan.Step.Open, SetupPlan.Decide(false, download, home, "1.10.0", "1.9.0"), "never downgrade");
-        Equal("知了", SetupPlan.ShortcutName("zh-Hans"), "Chinese shortcut");
-        Equal("Cicada", SetupPlan.ShortcutName("ja"), "other languages");
+        Equal("Tarjuman", SetupPlan.ShortcutName("zh-Hans"), "Chinese shortcut");
+        Equal("Tarjuman", SetupPlan.ShortcutName("ja"), "other languages");
     }
 
     public static void StringsLoadFromAReader()
     {
-        var files = new Dictionary<string, string> { ["en.lproj/Localizable.strings"] = "\"知了\" = \"Cicada\";", ["en.lproj/Windows.strings"] = "\"安装\" = \"Install\";" };
+        var files = new Dictionary<string, string> { ["en.lproj/Localizable.strings"] = "\"知了\" = \"Tarjuman\";", ["en.lproj/Windows.strings"] = "\"安装\" = \"Install\";" };
         try
         {
             Strings.Load(p => files.GetValueOrDefault(p), "en");
-            Equal("Cicada", Strings.L("知了"), "the Mac table");
+            Equal("Tarjuman", Strings.L("知了"), "the Mac table");
             Equal("Install", Strings.L("安装"), "the Windows table over it");
         }
         finally { Strings.Load(Path.Combine(AppContext.BaseDirectory, "Resources"), "zh-Hans"); }

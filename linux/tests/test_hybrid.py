@@ -51,7 +51,7 @@ Source #61
 \t\tdevice.bus = "usb"
 Source #70
 \tName: cicada_mic
-\tDescription: 知了 麦克风
+\tDescription: Tarjuman 麦克风
 \tMonitor of Sink: n/a
 \tProperties:
 \t\tdevice.class = "filter"
@@ -63,7 +63,7 @@ class Microphones(Base):
         got = {i.name: i for i in parse_sources(PACTL)}
         self.assertEqual(5, len(got))
         self.assertTrue(got["alsa_output.pci-0000_00_05.0.analog-stereo.monitor"].virtual)
-        self.assertTrue(got["cicada_mic"].virtual, "知了 麦克风 hears no room")
+        self.assertTrue(got["cicada_mic"].virtual, "Tarjuman 麦克风 hears no room")
         built_in = got["alsa_input.pci-0000_00_05.0.analog-stereo"]
         self.assertTrue(built_in.builtin and not built_in.virtual)
         self.assertTrue(got["bluez_input.AA_BB_CC_DD_EE_FF.0"].bluetooth)
