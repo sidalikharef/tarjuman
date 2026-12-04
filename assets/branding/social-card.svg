@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B1120"/>
+      <stop offset="1" stop-color="#192A40"/>
+    </linearGradient>
+    <linearGradient id="teal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8DF0EA"/>
+      <stop offset="1" stop-color="#3FC8C3"/>
+    </linearGradient>
+    <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#D3C4FF"/>
+      <stop offset="1" stop-color="#9B7CFF"/>
+    </linearGradient>
+    <radialGradient id="glowTeal" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#61D8D3" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#61D8D3" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowViolet" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#B6A1FF" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#B6A1FF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="1060" cy="80" r="300" fill="url(#glowTeal)"/>
+  <circle cx="100" cy="620" r="280" fill="url(#glowViolet)"/>
+  <g transform="translate(96 154)">
+    <rect width="322" height="322" rx="74" fill="#0B1120" stroke="#26364D" stroke-width="2"/>
+    <path fill="url(#violet)" d="M168 82h68c37 0 68 30 68 68v34c0 37-30 68-68 68h-13l19 36-48-36h-26c-37 0-68-30-68-68v-34c0-38 31-68 68-68Z"/>
+    <path fill="url(#teal)" d="M96 132h73c37 0 68 30 68 68v32c0 37-30 68-68 68h-77l-30 28 7-47c-7-7-11-17-11-28v-53c0-38 31-68 68-68Z"/>
+    <circle cx="111" cy="216" r="9" fill="#0B1120"/>
+    <circle cx="139" cy="216" r="9" fill="#0B1120"/>
+    <circle cx="167" cy="216" r="9" fill="#0B1120"/>
+  </g>
+  <g fill="#F8FAFC">
+    <text x="490" y="262" font-family="Inter, Noto Sans, DejaVu Sans, sans-serif" font-size="108" font-weight="700" letter-spacing="-4">Tarjuman</text>
+    <text x="494" y="350" font-family="IBM Plex Sans Arabic, Noto Naskh Arabic, serif" font-size="62" font-weight="600" fill="#B6A1FF">ترجمان</text>
+    <text x="494" y="428" font-family="Inter, Noto Sans, DejaVu Sans, sans-serif" font-size="34" font-weight="400" fill="#94A3B8">Every language, one shortcut.</text>
+  </g>
+  <rect x="96" y="530" width="1008" height="1" fill="#26364D"/>
+  <g font-family="Inter, Noto Sans, DejaVu Sans, sans-serif" font-size="24" fill="#94A3B8">
+    <text x="96" y="578">Live subtitles</text>
+    <text x="316" y="578">Meeting notes</text>
+    <text x="556" y="578">Room translation</text>
+    <text x="834" y="578" fill="#61D8D3">tarjumanhub.com</text>
+  </g>
+</svg>
