@@ -212,3 +212,14 @@
 
 /* 我自己的声音 (voice_clone.py): the recording stays on this computer, not "this Mac". */
 "听起来不像或有杂音？换个安静的地方重录一次。录音仅保存在本机，可随时删除。" = "Doesn't sound like you, or noisy? Record again somewhere quiet. The recording stays on this computer and can be deleted anytime.";
+"云端" = "Cloud";
+"本地离线" = "Local offline";
+"混合" = "Hybrid";
+"模式" = "Mode";
+"本地离线模式下不发送音频或文本到外部服务" = "In local offline mode, audio and text are not sent to external services";
+"语音识别模型" = "Speech recognition model";
+"多语言模型；首次使用需先下载" = "Multilingual model; download before first use";
+"运行设备" = "Run device";
+"没有 GPU 时自动回退 CPU（需已安装对应模型）" = "Falls back to CPU when no GPU is available (requires compatible model)";
+"本地 AI" = "Local AI";
+"模型保存在 ~/.local/share/tarjuman/models。安装依赖后可下载 Whisper/OPUS-MT 模型；本阶段优先保证可用离线管线。" = "Models are stored in ~/.local/share/tarjuman/models. After dependencies are installed, download Whisper/OPUS-MT models; this phase prioritizes a usable offline pipeline.";
