@@ -599,8 +599,18 @@ class SettingsWindow(Gtk.Window):
         self.balance_row = ui.hbox(8)
         self.balance_strip = ui.panel(ui.pad(self.balance_row, 10, 12), "warnstrip")
         self.balance_strip.set_no_show_all(True)
+        mode = choice([("cloud", L("云端")), ("local", L("本地离线")), ("hybrid", L("混合"))], s.aiMode, app.set_ai_mode)
+        stt = choice([("base", "Whisper base"), ("small", "Whisper small"), ("medium", "Whisper medium")], s.localSttModel, app.set_local_stt_model)
+        device = choice([("cpu", "CPU (INT8)"), ("cuda", "CUDA")], s.localSttDevice, app.set_local_device)
+        self.local_status = ui.text("", 11, "tertiary", width_chars=60)
+        local_rows = [ui.prow(L("模式"), mode, L("本地离线模式下不发送音频或文本到外部服务")),
+                      ui.prow(L("语音识别模型"), stt, L("多语言模型；首次使用需先下载")),
+                      ui.prow(L("运行设备"), device, L("没有 GPU 时自动回退 CPU（需已安装对应模型）"))]
+        local_box = self._group(L("本地 AI"), ui.boxed(local_rows), L("模型保存在 ~/.local/share/tarjuman/models。安装依赖后可下载 Whisper/OPUS-MT 模型；本阶段优先保证可用离线管线。"))
+        local_box.pack_start(ui.pad(self.local_status, 0, 2, 0, 2), False, False, 0)
         page.pack_start(ui.vbox(6, title, self.custom_page, self.key_group, self.steps_card, self.balance_strip,
                                 ui.pad(self.lock_line, 0, 2, 0, 2)), False, False, 0)
+        page.pack_start(local_box, False, False, 0)
         self.uses = ui.vbox(0)
         self.uses_group = self._group(L("现在能用的"), self.uses)
         self.uses_group.set_no_show_all(True)

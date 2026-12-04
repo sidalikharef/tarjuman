@@ -84,6 +84,9 @@ class Controller:
         if self.settings.aiMode == 'local':
             self.settings.google_off = True
             self.translator.google_off = True
+        from ..core.model_manager import ModelManager
+        self.models = ModelManager()
+        self.models.on_change = self.changed
         self.listen = ListenEngine(self.ling, self.translator, self.store, self.notes, self.settings)
         from ..core import vocabulary
         from ..core.live_fixes import LiveFixes
@@ -448,9 +451,44 @@ class Controller:
     def set_custom_only(self, on: bool) -> None:
         self.settings.aiCustomOnly = on
         self.settings.save()
-        self.translator.google_off = self.settings.google_off
+        self.translator.google_off = self.settings.google_off or self.settings.aiMode == "local"
         if self.settings_window is not None:
             self.settings_window.show_key_state()
+        self.changed()
+
+    def set_ai_mode(self, mode: str) -> None:
+        if mode not in ("cloud", "local", "hybrid"):
+            return
+        self.settings.aiMode = mode
+        if mode == "local":
+            self.settings.google_off = True
+        self.settings.save()
+        self.translator.local_only = mode == "local"
+        self.translator.cloud_fallback = mode == "hybrid"
+        self.translator.google_off = self.settings.google_off or mode == "local"
+        if hasattr(self, "local_ai"):
+            self.local_ai.stt.refresh()
+            self.local_ai.stt_ready = self.local_ai.stt.stt_ready
+        self.changed()
+
+    def set_local_stt_model(self, model: str) -> None:
+        self.settings.localSttModel = model
+        self.settings.save()
+        if hasattr(self, "local_ai"):
+            self.local_ai.stt.model_id = model
+            self.local_ai.stt.refresh()
+            self.local_ai.stt_ready = self.local_ai.stt.stt_ready
+        self.changed()
+
+    def set_local_device(self, device: str) -> None:
+        if device not in ("cpu", "cuda"):
+            return
+        self.settings.localSttDevice = device
+        self.settings.localTranslationDevice = device
+        self.settings.save()
+        if hasattr(self, "local_ai"):
+            self.local_ai.stt.device = device
+            self.local_ai.mt.device = device
         self.changed()
 
     def recheck(self) -> None:
