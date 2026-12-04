@@ -1,0 +1,178 @@
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import threading
+from dataclasses import dataclass
+
+from .support import Log, normalize
+
+
+def _venv_python() -> str:
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    cand = os.path.join(root, ".venv-ai", "bin", "python")
+    if os.path.isfile(cand):
+        return cand
+    return "python3"
+
+
+@dataclass
+class LocalSttResult:
+    lang: str
+    text: str
+    segments: list[dict]
+
+
+class LocalWhisper:
+    def __init__(self, model_id: str = "small", device: str = "cpu", compute: str = "int8"):
+        self.model_id = model_id
+        self.device = device
+        self.compute = compute
+        self._lock = threading.Lock()
+        self._ready = None
+
+    @property
+    def available(self) -> bool:
+        return os.path.isfile(_venv_python())
+
+    def model_path(self) -> str:
+        from .model_manager import spec, installed
+        m = spec(self.model_id)
+        if m and installed(m):
+            return m.path
+        return self.model_id
+
+    @property
+    def stt_ready(self) -> bool:
+        if self._ready is not None:
+            return self._ready
+        from .model_manager import spec, installed
+        m = spec(self.model_id)
+        self._ready = bool(m and installed(m) and self.available)
+        return self._ready
+
+    def refresh(self):
+        self._ready = None
+
+    def transcribe(self, wav_path: str, language: str | None = None) -> LocalSttResult | None:
+        req = {
+            "model": self.model_path(),
+            "device": self.device,
+            "compute": self.compute,
+            "audio": wav_path,
+            "language": language,
+        }
+        env = os.environ.copy()
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        env["PYTHONPATH"] = root + (":" + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+        with self._lock:
+            p = subprocess.run([_venv_python(), "-m", "cicada.core.local_ai_worker", "stt", json.dumps(req)],
+                               capture_output=True, text=True, env=env, cwd=root)
+        if p.returncode != 0:
+            Log.d("local stt worker failed: %s" % ((p.stderr or p.stdout or "").strip()[-400:] or p.returncode))
+            return None
+        try:
+            data = json.loads(p.stdout.strip().splitlines()[-1])
+        except Exception:
+            Log.d("local stt bad json")
+            return None
+        if not data.get("ok"):
+            Log.d("local stt error: %s" % data.get("error"))
+            return None
+        text = (data.get("text") or "").strip()
+        if not text:
+            return None
+        lang = normalize(data.get("lang") or (language or "en"), language or "en")
+        return LocalSttResult(lang=lang, text=text, segments=data.get("segments") or [])
+
+    def close(self):
+        self.refresh()
+
+
+class LocalTranslator:
+    def __init__(self, device: str = "cpu"):
+        self.device = device
+        self._models: dict[str, tuple] = {}
+        self._lock = threading.Lock()
+
+    @property
+    def available(self) -> bool:
+        try:
+            import ctranslate2, sentencepiece  # noqa: F401
+            return True
+        except Exception:
+            return False
+
+    @property
+    def translation_ready(self):
+        return self.available
+
+    def _pair(self, source: str, target: str) -> list[str]:
+        s = (source or "en").split("-")[0].lower()
+        t = (target or "en").split("-")[0].lower()
+        if s == "zh":
+            s = "zh"
+        if t == "zh":
+            t = "zh"
+        if s == t:
+            return []
+        direct = f"{s}-{t}"
+        if self._has_model(direct):
+            return [direct]
+        if s != "en" and t != "en" and self._has_model(f"{s}-en") and self._has_model(f"en-{t}"):
+            return [f"{s}-en", f"en-{t}"]
+        return [direct]
+
+    def _has_model(self, pair: str) -> bool:
+        from .model_manager import spec, installed
+        m = spec(pair)
+        return bool(m and installed(m))
+
+    def can_translate(self, source: str, target: str) -> bool:
+        pairs = self._pair(source, target)
+        return bool(pairs) and all(self._has_model(p) for p in pairs)
+
+    def _load(self, pair: str):
+        with self._lock:
+            if pair in self._models:
+                return self._models[pair]
+            import ctranslate2, sentencepiece
+            from .model_manager import spec, installed
+            m = spec(pair)
+            if not m or not installed(m):
+                raise FileNotFoundError(pair)
+            model = ctranslate2.Translator(m.path, device=self.device)
+            sp = sentencepiece.SentencePieceProcessor()
+            sp_path = os.path.join(m.path, "source.spm")
+            if not os.path.isfile(sp_path):
+                for name in ("sentencepiece.model", "spm.model", "source.model"):
+                    if os.path.isfile(os.path.join(m.path, name)):
+                        sp_path = os.path.join(m.path, name)
+                        break
+            sp.load(sp_path)
+            tgt = None
+            tgt_path = os.path.join(m.path, "target.spm")
+            if os.path.isfile(tgt_path):
+                tgt = sentencepiece.SentencePieceProcessor(); tgt.load(tgt_path)
+            self._models[pair] = (model, sp, tgt)
+            return self._models[pair]
+
+    def translate(self, text: str, source: str, target: str) -> str | None:
+        pairs = self._pair(source, target)
+        if not pairs:
+            s = (source or "en").split("-")[0].lower()
+            t = (target or "en").split("-")[0].lower()
+            return text if s == t else None
+        out = text
+        for pair in pairs:
+            model, sp, tgt = self._load(pair)
+            tokens = sp.encode(out, out_type=str)
+            result = model.translate_batch([tokens], beam_size=2, max_decoding_length=256)
+            hypo = result[0].hypotheses[0]
+            out = (tgt or sp).decode(hypo) if isinstance(hypo, list) else str(hypo).strip()
+        return out.strip() or None
+
+    def close(self):
+        with self._lock:
+            self._models.clear()

@@ -40,3 +40,7 @@ server/.dev.vars
 # Python
 __pycache__/
 *.pyc
+
+# Local AI models/venvs
+.venv-ai/
+linux/.venv-ai/

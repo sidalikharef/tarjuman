@@ -29,9 +29,32 @@ class Translator:
         self.glossary = lambda: []
         self.fix_context = lambda text: None
         self.on_fixes = None
+        self.local = None
+        self.local_only = False
+        self.cloud_fallback = False
 
     def hear(self, wav: bytes, target: str, hint: str | None) -> Heard | None:
         seconds = max(0, len(wav) - 44) / 32000.0
+        local = getattr(self, 'local', None)
+        if local and getattr(local, 'stt_ready', False) and (self.local_only or not self.ling.usable or self.cloud_fallback):
+            try:
+                import tempfile, os
+                f = tempfile.NamedTemporaryFile(prefix='tarjuman-', suffix='.wav', delete=False)
+                try:
+                    f.write(wav); f.close()
+                    res = local.transcribe(f.name, language=hint)
+                finally:
+                    try: os.unlink(f.name)
+                    except OSError: pass
+                if res and res.text:
+                    t = self.translate(res.text, res.lang, target, self.SENTENCE) if res.lang != target else res.text
+                    return Heard(res.lang, res.text, t)
+            except Exception as e:
+                Log.d("local hear failed: %s" % type(e).__name__)
+                if self.local_only:
+                    return None
+        if self.local_only:
+            return None
         reply = self.ling.chat(hear_prompt(target, hint, self.glossary()), hear_instruction(target), TRANSLATE,
                                max_tokens=hear_tokens(seconds), timeout=hear_timeout(self.ling), model=self.ling.config().hear_model, audio=wav)
         return parse_heard(reply, target, hint, seconds)
@@ -106,6 +129,18 @@ class Translator:
         return clean
 
     def _translate(self, text: str, source: str, target: str, kind: str) -> str | None:
+        local = getattr(self, 'local', None)
+        if local and getattr(local, 'translation_ready', False):
+            try:
+                out = local.translate(text, source, target)
+                if out:
+                    return out
+            except Exception as e:
+                Log.d("local translate failed: %s" % type(e).__name__)
+                if self.local_only:
+                    return None
+        if self.local_only:
+            return None
         ling = kind != self.DRAFT and self.ling.usable and self._ling_worth_trying()
         ctx = self.fix_context(text) if ling else None
         if ctx is not None:

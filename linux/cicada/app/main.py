@@ -68,6 +68,22 @@ class Controller:
         self.notes = NotesEngine(self.ling, self.store)
         self.translator = Translator(self.ling)
         self.translator.google_off = self.settings.google_off
+        from ..core.local_ai import LocalWhisper, LocalTranslator
+        self.local_stt = LocalWhisper(model_id=self.settings.localSttModel, device=self.settings.localSttDevice, compute=self.settings.localSttCompute)
+        self.local_mt = LocalTranslator(device=self.settings.localTranslationDevice)
+        self.local_ai = type('LocalAI', (), {})()
+        self.local_ai.stt = self.local_stt
+        self.local_ai.mt = self.local_mt
+        self.local_ai.stt_ready = self.local_stt.stt_ready
+        self.local_ai.translation_ready = self.local_mt.available
+        self.local_ai.transcribe = self.local_stt.transcribe
+        self.local_ai.translate = self.local_mt.translate
+        self.translator.local = self.local_ai
+        self.translator.local_only = self.settings.aiMode == 'local'
+        self.translator.cloud_fallback = self.settings.aiMode == 'hybrid'
+        if self.settings.aiMode == 'local':
+            self.settings.google_off = True
+            self.translator.google_off = True
         self.listen = ListenEngine(self.ling, self.translator, self.store, self.notes, self.settings)
         from ..core import vocabulary
         from ..core.live_fixes import LiveFixes

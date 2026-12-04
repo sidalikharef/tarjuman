@@ -16,8 +16,6 @@ class LanguageCapability:
     notes: str = ""
 
 
-# Initial target languages for Tarjuman. Capabilities describe what is currently
-# safe to expose; unsupported paths must remain hidden.
 LANGUAGES: dict[str, LanguageCapability] = {
     "ar": LanguageCapability("ar", "Arabic", text_translation=True, rtl=True,
                              notes="Planned. STT/TTS/UI validation required before exposure."),
@@ -61,10 +59,8 @@ def is_rtl(code: str) -> bool:
 
 
 def exposed_source_codes() -> list[str]:
-    # Only expose languages whose STT path is validated.
     return [c for c, v in LANGUAGES.items() if v.speech_recognition]
 
 
 def exposed_target_codes() -> list[str]:
-    # Only expose languages whose translation path is validated end-to-end.
     return [c for c, v in LANGUAGES.items() if v.text_translation and v.speech_recognition]
