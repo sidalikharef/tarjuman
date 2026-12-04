@@ -326,7 +326,10 @@ public sealed class ShareClient
     readonly string? root;
 
     public Uri Base => Environment.GetEnvironmentVariable("CICADA_SHARE_SERVER") is { Length: > 0 } s && Uri.TryCreate(s, UriKind.Absolute, out var u)
-        ? u : new Uri("https://cicada.indaloop.app");
+        ? u
+        : Uri.TryCreate(Environment.GetEnvironmentVariable("CICADA_SHARE_BASE"), UriKind.Absolute, out var b) && b.Scheme is "http" or "https"
+        ? b
+        : new Uri("https://share.tarjumanhub.com");
 
     string DeviceFile => Path.Combine(root ?? Paths.Root, "share-device.json");
 

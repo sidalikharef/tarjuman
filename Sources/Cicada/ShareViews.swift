@@ -64,7 +64,7 @@ struct ShareSheet: View {
                 }
             }
             if !usePassword {
-                Text("内容将上传至 cicada.indaloop.app，拿到链接的人都能看。")
+                Text("内容将上传至 share.tarjumanhub.com，拿到链接的人都能看。")
                     .font(.system(size: 12)).foregroundStyle(Palette.tertiary).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
@@ -317,7 +317,7 @@ struct ShareSheet: View {
         case "update_required": return L("请先更新Tarjuman。")
         case "too_large": return L("这场会议太长，可以只分享纪要。")
         case "bad_document": return L("这场会议没有可分享的内容。")
-        case "network": return L("连不上 cicada.indaloop.app，请检查网络。")
+        case "network": return L("连不上 share.tarjumanhub.com，请检查网络。")
         default: return L("服务器出了问题，请稍后再试。")
         }
     }

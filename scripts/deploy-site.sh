@@ -8,5 +8,5 @@ if grep -q '"database_id": "00000000-0000-0000-0000-000000000000"' server/wrangl
   exit 1
 fi
 (cd server && wrangler d1 migrations apply cicada-share --remote && wrangler deploy)
-curl -fsS -o /dev/null "https://cicada.indaloop.app/?deployed=$(date +%s)" && echo "Live: https://cicada.indaloop.app/"
-curl -fsS "https://cicada.indaloop.app/api/v1/config" && echo
+curl -fsS -o /dev/null "https://tarjumanhub.com/?deployed=$(date +%s)" && echo "Live: https://tarjumanhub.com/"
+curl -fsS "https://tarjumanhub.com/api/v1/config" && echo

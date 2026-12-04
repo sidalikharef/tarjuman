@@ -18,10 +18,11 @@ import urllib.request
 from . import jsonfmt, proxy
 from .support import Log, Paths
 
-FEED = "https://api.github.com/repos/wquguru/cicada/releases?per_page=20"
+_DEFAULT_REPO = "sidalikharef/tarjuman"
+FEED = f"https://api.github.com/repos/{os.environ.get('TARJUMAN_UPDATE_REPO', _DEFAULT_REPO)}/releases?per_page=20"
 EVERY = 4 * 60 * 60
 STALE = 60 * 60
-USER_AGENT = "Cicada-Linux"
+USER_AGENT = "Tarjuman-Linux"
 STALL = 30
 ATTEMPTS = 3
 

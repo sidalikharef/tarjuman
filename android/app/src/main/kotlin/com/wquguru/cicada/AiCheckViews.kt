@@ -108,7 +108,8 @@ object AiCheckViews {
 
     fun helpUrl(): String {
         val prefix = when (Strings.language) { "en" -> "/en"; "ja" -> "/ja"; "ko" -> "/ko"; else -> "" }
-        return "https://cicada.indaloop.app$prefix/start/#proxy"
+        val base = (System.getenv("TARJUMAN_SITE_BASE") ?: "https://tarjumanhub.com").trimEnd('/')
+        return "$base$prefix/start/#proxy"
     }
 
     fun open(a: Context, url: String) {

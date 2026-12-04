@@ -16,13 +16,14 @@ on:
         required: true
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   plan:
+    if: github.repository == 'sidalikharef/tarjuman'
     runs-on: ubuntu-latest
     outputs:
       mac: ${{ steps.platforms.outputs.mac }}
@@ -250,6 +251,7 @@ jobs:
           path: dist/*.apk
 
   publish:
+    if: github.repository == 'sidalikharef/tarjuman'
     needs: [plan, mac, windows, linux, android]
     # Skipped platforms are fine; a failed or cancelled one stops the release.
     if: ${{ !failure() && !cancelled() }}

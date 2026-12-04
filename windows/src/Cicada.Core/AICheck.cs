@@ -268,7 +268,15 @@ public sealed class AICheck
         }
     }
 
-    public static string HelpUrl => "https://cicada.indaloop.app" + (Strings.Language is "en" or "ja" or "ko" ? "/" + Strings.Language : "") + "/start/#proxy";
+    public static string HelpUrl
+    {
+        get
+        {
+            var b = (Environment.GetEnvironmentVariable("TARJUMAN_SITE_BASE") ?? "https://tarjumanhub.com").TrimEnd('/');
+            var p = Strings.Language is "en" or "ja" or "ko" ? "/" + Strings.Language : "";
+            return b + p + "/start/#proxy";
+        }
+    }
 
     public static string Ago(DateTimeOffset at, DateTimeOffset now)
     {

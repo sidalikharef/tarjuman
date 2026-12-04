@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import copy
+import copy, os
 import time
 from dataclasses import dataclass
 
@@ -326,4 +326,5 @@ def relative(at: float, now: float | None = None) -> str:
 
 def help_url(language: str) -> str:
     prefix = next(("/" + p for p in ("en", "ja", "ko") if (language or "").startswith(p)), "")
-    return "https://cicada.indaloop.app%s/start/#proxy" % prefix
+    base = (os.environ.get("TARJUMAN_SITE_BASE") or "https://tarjumanhub.com").rstrip("/")
+    return base + "%s/start/#proxy" % prefix

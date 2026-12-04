@@ -140,7 +140,7 @@ final class ShareClient {
 
     var base: URL {
         if let s = UserDefaults.standard.string(forKey: "shareServer"), let u = URL(string: s) { return u }
-        return URL(string: "https://cicada.indaloop.app")!
+        return URL(string: "https://share.tarjumanhub.com")!
     }
 
     private struct DeviceFile: Codable {

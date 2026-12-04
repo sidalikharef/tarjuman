@@ -163,7 +163,7 @@ class ShareClient(
     private val platform: String,
     private val version: String,
     private val transport: Transport = UrlTransport,
-    var base: String = "https://cicada.indaloop.app",
+    var base: String = System.getenv("CICADA_SHARE_BASE")?.takeIf { it.startsWith("http") } ?: "https://share.tarjumanhub.com",
 ) {
     var deviceFile: File? = null
     private val keyFile get() = deviceFile ?: ShareStore.deviceFile
