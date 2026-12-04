@@ -63,3 +63,52 @@ The first milestone is a truthful, installable Tarjuman on Fedora that preserves
 - Bundling the GPL BlackHole driver.
 - Replacing the record format or bundle ids without a migration.
 - Shipping a release from this fork before the upstream attribution and licenses are intact.
+
+## Phase 2 implementation plan: Arabic, English, French, Italian, Mandarin Chinese
+
+### Scope
+- Add bidirectional translation among Arabic (`ar`), English (`en`), French (`fr`), Italian (`it`), and Mandarin Chinese (`zh-CN`/`zh-TW` as Chinese variants) after each path is validated.
+- Keep Arabic as unsupported until Phase 2/3 acceptance passes on every target platform. Do not expose it in UI before tests.
+
+### Current audit
+- Mac source languages: `en, ja, zh-CN, ko, es, fr, de, pt`; targets include `zh-CN, zh-TW, en, ja, ko, es, fr, de, pt` (`Sources/Cicada/Languages.swift`).
+- Linux room languages: `en, zh-CN, zh-TW, ja, ko, es, fr, de` (`linux/cicada/core/voices.py`).
+- Windows/Android/iOS language tables must be audited to parity before adding Arabic/Italian.
+- Translation paths: Google Translate draft/fallback (`Sources/Cicada/Translator.swift`, `linux/cicada/core/translator.py`); Ling/OpenAI-compatible provider chat for sentence/fix/hear where configured (`LingClient`, `linux/cicada/core/ling.py`, `providers.py`).
+- Speech: on-device recognition depends platform APIs/models; cloud hear path exists through provider audio chat; TTS via platform/provider voices. Arabic TTS/STT capability is unverified.
+
+### Required work
+1. **Language tables/parity**: add `ar` and `it` to all platform source/target lists, locale mappings, BCP-47 normalization, and persistence migration; keep saved values compatible.
+2. **Arabic text pipeline**: Unicode normalization, punctuation, RTL marks/bidi isolation, Arabic-capable font fallback, mixed-script layout, right-to-left transcript/notes/records/export/search.
+3. **Speech recognition**: evaluate Arabic MSA + dialects on macOS SpeechAnalyzer/Speech, Windows, Android, Linux cloud hear; measure WER/latency; add fixtures and manual native-speaker checks.
+4. **Speech synthesis**: evaluate Arabic and Italian voices per platform/provider; block speaking when translation/TTS unavailable; add voice selection and sample verification.
+5. **Translation quality**: verify bidirectional pairs ar↔en, ar↔fr, ar↔it, ar↔zh, plus en↔fr↔it↔zh; glossary/names/fixes for Arabic script; keep Google/Ling/provider behavior explicit.
+6. **UI/RTL**: mirror layout where needed, keep language chips readable, test notes window, records, exports, share pages, and mobile live captions.
+7. **Tests**: unit tests for language tables, normalization, record round-trip, RTL formatting; audio fixtures for Arabic/Italian; Fedora smoke with valid key.
+
+### Arabic speech/TTS/RTL investigation
+- **STT**: verify on-device availability by OS/platform; for Linux prioritize provider-backed hear path until a local Arabic model is packaged. Test MSA, Levantine, Gulf, Egyptian; code-switching with English/French.
+- **TTS**: verify system voices first; provider TTS only with explicit opt-in and no untranslated speech. Test diacritics omission, punctuation, names.
+- **RTL rendering**: GTK/Pango, SwiftUI/UIKit/AppKit, Android Compose/View, Windows WPF all need bidi validation; exports must preserve direction.
+
+### Algerian Darija
+- Treat as separate from MSA: label explicitly `ar-DZ`/Darija if supported. Do not claim Arabic support implies Darija. Requires dedicated eval set, prompt/normalization rules, and likely custom glossary/model selection.
+
+### Provider/cost model
+- **Local/free-ish**: on-device recognition/TTS where OS provides it; Linux local models possible later but not shipped now. No API key, but hardware/OS dependent.
+- **Google Translate endpoint**: currently used as draft/fallback; no user key in current design, but availability/rate limits apply and data leaves device.
+- **Ling**: paid API key; supports text/hear/TTS per config; best current integrated path. Required for current full cloud flow.
+- **OpenAI-compatible providers (OpenRouter/ZenMux/custom)**: paid keys by provider/model; capabilities vary; need per-model validation before enabling Arabic/Italian claims.
+- **Rule**: document per-feature data path and key requirement in UI/docs before enabling.
+
+### Delivery order
+1. Audit parity and add hidden feature-flagged language table entries.
+2. RTL/text/layout foundation + unit tests.
+3. Arabic STT evaluation matrix; pick default path per platform.
+4. Arabic TTS evaluation and safe fallback.
+5. Italian add-on (lower risk, Latin script) and bidirectional matrix tests.
+6. Darija experiment behind separate label only after MSA baseline.
+
+### Acceptance
+- No “Arabic supported” claim until real audio, RTL, storage, export, and TTS pass on supported platforms.
+- Bidirectional matrix green for ar/en/fr/it/zh-CN with documented caveats for dialects, Darija, and cloud/local paths.
