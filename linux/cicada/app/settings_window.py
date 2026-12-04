@@ -606,8 +606,25 @@ class SettingsWindow(Gtk.Window):
         local_rows = [ui.prow(L("模式"), mode, L("本地离线模式下不发送音频或文本到外部服务")),
                       ui.prow(L("语音识别模型"), stt, L("多语言模型；首次使用需先下载")),
                       ui.prow(L("运行设备"), device, L("没有 GPU 时自动回退 CPU（需已安装对应模型）"))]
-        local_box = self._group(L("本地 AI"), ui.boxed(local_rows), L("模型保存在 ~/.local/share/tarjuman/models。安装依赖后可下载 Whisper/OPUS-MT 模型；本阶段优先保证可用离线管线。"))
+        self.model_rows_box = ui.vbox(0)
+        self.model_rows = {}
+        self._build_model_rows()
+        models_panel = ui.panel(ui.pad(self.model_rows_box, 4, 10), "boxed")
+        self.hf_token = Gtk.Entry()
+        self.hf_token.set_visibility(False)
+        self.hf_token.set_placeholder_text(L('可选：Hugging Face token（仅用于下载）'))
+        from ..core.model_manager import _hf_token
+        tok=_hf_token() or ''
+        if tok: self.hf_token.set_text(tok)
+        hf_save = ui.button(L('保存'), self._save_hf_token, 'outline')
+        hf_row = ui.hbox(8, self._label('HF token'), self.hf_token, hf_save)
+        local_rows2 = list(local_rows) + [hf_row]
+        local_box = self._group(L("本地 AI"), ui.boxed(local_rows2), L("模型保存在 ~/.local/share/tarjuman/models。可在此下载、取消、重试、删除；仅下载所选模型所需文件。"))
         local_box.pack_start(ui.pad(self.local_status, 0, 2, 0, 2), False, False, 0)
+        self.local_health = ui.text("", 11, "tertiary", width_chars=60)
+        local_box.pack_start(ui.pad(self.local_health, 0, 2, 0, 2), False, False, 0)
+        local_box.pack_start(ui.pad(ui.text(L("模型管理"), 12, "secondary", bold=True, wrap=False), 4, 2, 0, 2), False, False, 0)
+        local_box.pack_start(models_panel, False, False, 0)
         page.pack_start(ui.vbox(6, title, self.custom_page, self.key_group, self.steps_card, self.balance_strip,
                                 ui.pad(self.lock_line, 0, 2, 0, 2)), False, False, 0)
         page.pack_start(local_box, False, False, 0)
@@ -630,6 +647,7 @@ class SettingsWindow(Gtk.Window):
         fold.set_no_show_all(True)
         fold.get_child().show_all()
         page.pack_start(ui.vbox(6, fold, self.models, ui.pad(self.footnote, 0, 2, 0, 2)), False, False, 0)
+        self._refresh_model_rows()
 
     def _custom_page(self) -> Gtk.Widget:
         s = self.app.settings
@@ -1120,6 +1138,159 @@ class SettingsWindow(Gtk.Window):
             chip = ui.panel(ui.pad(label, 2, 8), "aitag", style)
             out.append(ui.prow(title, chip, note))
         return out
+
+    def _build_model_rows(self):
+        from ..core.model_manager import CATALOG, installed, model_status
+        for child in list(self.model_rows_box.get_children()):
+            self.model_rows_box.remove(child)
+        self.model_rows = {}
+        mm = self.app.model_manager
+        states = mm.all_states()
+        for i, m in enumerate(CATALOG):
+            if i:
+                sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+                ui.classes(sep, 'hairline')
+                self.model_rows_box.pack_start(sep, False, False, 0)
+            row = self._model_row(m, states.get(m.id))
+            self.model_rows[m.id] = row
+            self.model_rows_box.pack_start(row['box'], False, False, 0)
+        self.model_rows_box.show_all()
+        self._refresh_model_rows()
+
+    def _model_row(self, spec, st):
+        title = ui.text(spec.name, 13, 'ink', bold=True, wrap=False)
+        detail = ui.text('', 11, 'secondary', width_chars=52)
+        bar = Gtk.ProgressBar()
+        bar.set_show_text(True)
+        bar.set_no_show_all(True)
+        action = ui.button(L('下载'), lambda s=spec.id: self._model_action(s), 'outline')
+        remove = ui.button(L('删除'), lambda s=spec.id: self._model_remove(s), 'dangertext')
+        remove.set_no_show_all(True)
+        buttons = ui.hbox(6, action, remove)
+        top = ui.hbox(8, title)
+        top.pack_end(buttons, False, False, 0)
+        box = ui.vbox(4, top, detail, bar)
+        box = ui.pad(box, 8, 4)
+        return {'box': box, 'detail': detail, 'bar': bar, 'action': action, 'remove': remove, 'spec': spec}
+
+    def _model_action(self, model_id):
+        from ..core.model_manager import installed, spec as mspec
+        mm = self.app.model_manager
+        st = mm.state(model_id)
+        m = mspec(model_id)
+        if st and st.status in ('downloading', 'converting'):
+            mm.cancel(model_id)
+            return
+        if m and not installed(m):
+            mm.download(model_id)
+            self._refresh_model_rows()
+            return
+        if st and st.status in ('error', 'cancelled'):
+            mm.download(model_id)
+            self._refresh_model_rows()
+
+    def _model_remove(self, model_id):
+        self.app.model_manager.remove(model_id)
+        self._refresh_model_rows()
+
+    def _save_hf_token(self):
+        from ..core.model_manager import save_hf_token
+        save_hf_token(self.hf_token.get_text().strip())
+        self._refresh_model_rows()
+
+    def _refresh_model_rows(self):
+        from ..core.model_manager import model_status
+        if not hasattr(self, 'model_rows'):
+            return
+        mm = self.app.model_manager
+        states = mm.all_states()
+        active = False
+        for mid, row in self.model_rows.items():
+            st = states.get(mid)
+            m = row['spec']
+            status = model_status(m, st)
+            if status == 'ready':
+                detail = L('已安装：') + m.path
+                row['action'].set_label(L('已就绪'))
+                row['action'].set_sensitive(False)
+                row['remove'].set_visible(True)
+                row['bar'].set_visible(False)
+            elif status == 'downloading':
+                active = True
+                total = st.total_bytes if st else 0
+                done = st.downloaded_bytes if st else 0
+                speed = st.speed_bps if st else 0
+                remain = max(0, total - done)
+                pct = (done / total * 100) if total > 0 else 0
+                detail = (f"{pct:.0f}% · {speed/1024/1024:.1f} MB/s · " + L('剩余 ') + f"{remain/1024/1024:.1f} MB") if total > 0 else L('正在下载…')
+                row['action'].set_label(L('取消'))
+                row['action'].set_sensitive(True)
+                row['remove'].set_visible(False)
+                row['bar'].set_visible(True)
+                row['bar'].set_fraction(min(1.0, done / total) if total > 0 else 0.0)
+                row['bar'].set_text(f'{pct:.0f}%' if total > 0 else '...')
+            elif status == 'converting':
+                active = True
+                detail = L('正在转换为本地推理格式…')
+                row['action'].set_label(L('取消'))
+                row['action'].set_sensitive(True)
+                row['remove'].set_visible(False)
+                row['bar'].set_visible(True)
+                row['bar'].pulse()
+            elif status == 'error':
+                detail = (L('失败：') + (st.error if st else ''))
+                row['action'].set_label(L('重试'))
+                row['action'].set_sensitive(True)
+                row['remove'].set_visible(True)
+                row['bar'].set_visible(False)
+            elif status == 'cancelled':
+                detail = L('已取消，可继续下载')
+                row['action'].set_label(L('继续下载'))
+                row['action'].set_sensitive(True)
+                row['remove'].set_visible(True)
+                row['bar'].set_visible(False)
+            else:
+                langs = ' / '.join([l for l in m.languages if l != 'many'])
+                detail = (m.size + ' · ' + langs + ' · ' + m.license)
+                row['action'].set_label(L('下载'))
+                row['action'].set_sensitive(True)
+                row['remove'].set_visible(False)
+                row['bar'].set_visible(False)
+            row['detail'].set_text(detail)
+        ready = [m.id for m in self.model_rows if model_status(self.model_rows[m]['spec'], states.get(m)) == 'ready']
+        self.local_status.set_text(L('已安装模型：') + (', '.join(ready) if ready else L('无')))
+        # health / directions
+        stt_ok = any(x in ready for x in ('small','base','medium'))
+        mt_pairs = [x for x in ready if '-' in x]
+        langs = sorted({p.split('-')[0] for p in mt_pairs} | {p.split('-')[1] for p in mt_pairs})
+        dirs = len(mt_pairs)
+        mode = self.app.settings.aiMode
+        dev = self.app.settings.localSttDevice
+        health = []
+        health.append(('STT ' + (L('就绪') if stt_ok else L('未就绪'))))
+        health.append(('MT ' + str(dirs) + ' ' + L('个模型')))
+        health.append(L('设备：') + dev)
+        health.append(L('模式：') + mode)
+        if langs:
+            health.append(L('可用语言：') + ','.join(langs))
+        self.local_health.set_text(' · '.join(health))
+        if active and not getattr(self, '_model_timer', None):
+            self._model_timer = GLib.timeout_add(800, self._tick_model_rows)
+        elif not active and getattr(self, '_model_timer', None):
+            GLib.source_remove(self._model_timer)
+            self._model_timer = None
+
+    def _tick_model_rows(self):
+        self._refresh_model_rows()
+        GLib.timeout_add(1000, self._tick_model_rows)
+        # keep ticking while active
+        from ..core.model_manager import model_status
+        states = self.app.model_manager.all_states()
+        active = any(model_status(self.model_rows[m]['spec'], states.get(m)) in ('downloading','converting') for m in self.model_rows)
+        if not active:
+            self._model_timer = None
+            return False
+        return True
 
     def _model_rows(self) -> list:
         app = self.app

@@ -102,7 +102,11 @@ class LocalTranslator:
             import ctranslate2, sentencepiece  # noqa: F401
             return True
         except Exception:
-            return False
+            try:
+                import transformers, torch  # noqa: F401
+                return True
+            except Exception:
+                return False
 
     @property
     def translation_ready(self):
@@ -133,29 +137,47 @@ class LocalTranslator:
         pairs = self._pair(source, target)
         return bool(pairs) and all(self._has_model(p) for p in pairs)
 
+    def _is_ct2(self, path: str) -> bool:
+        return os.path.isfile(os.path.join(path, "model.bin")) and os.path.isfile(os.path.join(path, "shared_vocabulary.txt"))
+
     def _load(self, pair: str):
         with self._lock:
             if pair in self._models:
                 return self._models[pair]
-            import ctranslate2, sentencepiece
             from .model_manager import spec, installed
             m = spec(pair)
             if not m or not installed(m):
                 raise FileNotFoundError(pair)
-            model = ctranslate2.Translator(m.path, device=self.device)
-            sp = sentencepiece.SentencePieceProcessor()
-            sp_path = os.path.join(m.path, "source.spm")
-            if not os.path.isfile(sp_path):
-                for name in ("sentencepiece.model", "spm.model", "source.model"):
-                    if os.path.isfile(os.path.join(m.path, name)):
-                        sp_path = os.path.join(m.path, name)
-                        break
-            sp.load(sp_path)
-            tgt = None
-            tgt_path = os.path.join(m.path, "target.spm")
-            if os.path.isfile(tgt_path):
-                tgt = sentencepiece.SentencePieceProcessor(); tgt.load(tgt_path)
-            self._models[pair] = (model, sp, tgt)
+            if self._is_ct2(m.path):
+                import ctranslate2, sentencepiece
+                model = ctranslate2.Translator(m.path, device=self.device)
+                sp = sentencepiece.SentencePieceProcessor()
+                sp_path = os.path.join(m.path, "source.spm")
+                if not os.path.isfile(sp_path):
+                    for name in ("sentencepiece.model", "spm.model", "source.model"):
+                        if os.path.isfile(os.path.join(m.path, name)):
+                            sp_path = os.path.join(m.path, name)
+                            break
+                sp.load(sp_path)
+                tgt = None
+                tgt_path = os.path.join(m.path, "target.spm")
+                if os.path.isfile(tgt_path):
+                    tgt = sentencepiece.SentencePieceProcessor(); tgt.load(tgt_path)
+                self._models[pair] = ("ct2", model, sp, tgt)
+            else:
+                from transformers import MarianMTModel, MarianTokenizer
+                tok = MarianTokenizer.from_pretrained(m.path, local_files_only=True)
+                model = MarianMTModel.from_pretrained(m.path, local_files_only=True)
+                dev = self.device
+                if dev == "cuda":
+                    try:
+                        import torch
+                        if not torch.cuda.is_available():
+                            dev = "cpu"
+                    except Exception:
+                        dev = "cpu"
+                model = model.to(dev)
+                self._models[pair] = ("hf", model, tok, dev)
             return self._models[pair]
 
     def translate(self, text: str, source: str, target: str) -> str | None:
@@ -166,11 +188,19 @@ class LocalTranslator:
             return text if s == t else None
         out = text
         for pair in pairs:
-            model, sp, tgt = self._load(pair)
-            tokens = sp.encode(out, out_type=str)
-            result = model.translate_batch([tokens], beam_size=2, max_decoding_length=256)
-            hypo = result[0].hypotheses[0]
-            out = (tgt or sp).decode(hypo) if isinstance(hypo, list) else str(hypo).strip()
+            kind, model, a, b = self._load(pair)
+            if kind == "ct2":
+                sp, tgt = a, b
+                tokens = sp.encode(out, out_type=str)
+                result = model.translate_batch([tokens], beam_size=2, max_decoding_length=256)
+                hypo = result[0].hypotheses[0]
+                out = (tgt or sp).decode(hypo) if isinstance(hypo, list) else str(hypo).strip()
+            else:
+                tok, dev = a, b
+                batch = tok([out], return_tensors="pt", padding=True, truncation=True, max_length=512)
+                batch = {k: v.to(dev) for k, v in batch.items()}
+                gen = model.generate(**batch, max_new_tokens=256, num_beams=2)
+                out = tok.batch_decode(gen, skip_special_tokens=True)[0].strip()
         return out.strip() or None
 
     def close(self):

@@ -31,20 +31,27 @@ def run_stt():
     compute = req.get("compute", "int8")
     audio = req["audio"]
     language = req.get("language")
-    model = WhisperModel(model_path, device=device, compute_type=compute)
-    kwargs = dict(vad_filter=True, beam_size=1, condition_on_previous_text=False)
-    if language and language != "auto":
-        kwargs["language"] = language.split("-")[0]
-    segments, info = model.transcribe(audio, **kwargs)
-    out = []
-    parts = []
-    for seg in segments:
-        text = (seg.text or "").strip()
-        if not text:
-            continue
-        parts.append(text)
-        out.append({"start": seg.start, "end": seg.end, "text": text})
-    print(json.dumps({"ok": True, "lang": getattr(info, "language", None) or (language or "en"), "text": " ".join(parts).strip(), "segments": out}))
+    def _run(dev, comp):
+        model = WhisperModel(model_path, device=dev, compute_type=comp)
+        kwargs = dict(vad_filter=True, beam_size=1, condition_on_previous_text=False)
+        if language and language != "auto":
+            kwargs["language"] = language.split("-")[0]
+        segments, info = model.transcribe(audio, **kwargs)
+        out = []
+        parts = []
+        for seg in segments:
+            text = (seg.text or "").strip()
+            if not text:
+                continue
+            parts.append(text)
+            out.append({"start": seg.start, "end": seg.end, "text": text})
+        lang = getattr(info, "language", None) or (language or "en")
+        return {"ok": True, "lang": lang, "text": " ".join(parts).strip(), "segments": out}
+    try:
+        result = _run(device, compute)
+    except Exception:
+        result = _run("cpu", "int8")
+    print(json.dumps(result))
 
 
 def run_translate():

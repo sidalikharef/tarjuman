@@ -86,6 +86,8 @@ class Updates:
             self._run_check(manual=False)
 
     def check_now(self) -> None:
+        if getattr(self.app.settings, 'aiMode', '') == 'local':
+            return
         self._run_check(manual=True)
 
     def _run_check(self, manual: bool) -> None:

@@ -86,7 +86,13 @@ class Controller:
             self.translator.google_off = True
         from ..core.model_manager import ModelManager
         self.models = ModelManager()
-        self.models.on_change = self.changed
+        self.model_manager = self.models
+        def _models_changed():
+            try:
+                GLib.idle_add(self._on_models_changed)
+            except Exception:
+                pass
+        self.models.on_change = _models_changed
         self.listen = ListenEngine(self.ling, self.translator, self.store, self.notes, self.settings)
         from ..core import vocabulary
         from ..core.live_fixes import LiveFixes
@@ -443,9 +449,11 @@ class Controller:
         self.ai_changed()
 
     def ai_changed(self) -> None:
-        self.translator.google_off = self.settings.google_off
+        self.translator.google_off = self.settings.google_off or self.settings.aiMode == "local"
+        self.translator.local_only = self.settings.aiMode == "local"
+        self.translator.cloud_fallback = self.settings.aiMode == "hybrid"
         self.ling.key_changed()
-        if self.ling.has_key:
+        if self.settings.aiMode != "local" and self.ling.has_key:
             threading.Thread(target=self.ling.check, daemon=True).start()
 
     def set_custom_only(self, on: bool) -> None:
@@ -474,10 +482,10 @@ class Controller:
     def set_local_stt_model(self, model: str) -> None:
         self.settings.localSttModel = model
         self.settings.save()
-        if hasattr(self, "local_ai"):
-            self.local_ai.stt.model_id = model
-            self.local_ai.stt.refresh()
-            self.local_ai.stt_ready = self.local_ai.stt.stt_ready
+        if hasattr(self, "local_stt"):
+            self.local_stt.model_id = model
+            self.local_stt.refresh()
+            self.local_ai.stt_ready = self.local_stt.stt_ready
         self.changed()
 
     def set_local_device(self, device: str) -> None:
@@ -486,9 +494,10 @@ class Controller:
         self.settings.localSttDevice = device
         self.settings.localTranslationDevice = device
         self.settings.save()
-        if hasattr(self, "local_ai"):
-            self.local_ai.stt.device = device
-            self.local_ai.mt.device = device
+        if hasattr(self, "local_stt"):
+            self.local_stt.device = device
+        if hasattr(self, "local_mt"):
+            self.local_mt.device = device
         self.changed()
 
     def recheck(self) -> None:
@@ -506,6 +515,19 @@ class Controller:
         self.settings.save()
         self.key.save(key)
         self.ai_changed()
+
+    def _on_models_changed(self):
+        # refresh local model readiness when downloads complete
+        if hasattr(self, 'local_stt'):
+            self.local_stt.refresh()
+            self.local_ai.stt_ready = self.local_stt.stt_ready
+        if self.settings_window is not None:
+            try:
+                self.settings_window._refresh_model_rows()
+            except Exception:
+                pass
+        self.changed()
+        return False
 
     def _watch_network(self) -> None:
         monitor = Gio.NetworkMonitor.get_default()
