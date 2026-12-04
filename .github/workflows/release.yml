@@ -253,10 +253,9 @@ jobs:
           path: dist/*.apk
 
   publish:
-    if: github.repository == 'sidalikharef/tarjuman'
     needs: [plan, mac, windows, linux, android]
     # Skipped platforms are fine; a failed or cancelled one stops the release.
-    if: ${{ !failure() && !cancelled() }}
+    if: ${{ github.repository == 'sidalikharef/tarjuman' && !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
