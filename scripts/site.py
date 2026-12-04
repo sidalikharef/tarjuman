@@ -11,8 +11,8 @@ from datetime import datetime, timezone
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT_DIR, "site")
 OUT = os.path.join(ROOT_DIR, "build", "site")
-SITE = (os.environ.get("SITE_URL") or "https://cicada.indaloop.app/").rstrip("/") + "/"
-REPO = "https://github.com/wquguru/cicada"
+SITE = (os.environ.get("SITE_URL") or "https://tarjumanhub.com/").rstrip("/") + "/"
+REPO = "https://github.com/sidalikharef/tarjuman"
 DOWNLOAD = REPO + "/releases/latest"
 PLATFORMS = ["mac", "windows", "linux", "android"]
 ALL_PLATFORMS = PLATFORMS + ["ios"]
@@ -26,7 +26,7 @@ ASSETS = {
 }
 OLD_ASSETS = {("windows", "1.1.0"): {"x64": "Cicada-Setup.exe", "arm64": "Cicada-Setup-arm64.exe"}}
 FIRST_INTEL = (1, 3, 0)
-X = "https://x.com/wquguru"
+X = "https://github.com/sidalikharef"
 STATIC = ["style.css", "icon.svg", "icon.png", "og.png", "og-en.png", "og-ja.png", "og-ko.png", "img", "audio", "share.js"]
 SAMPLES = {
     "en": ("audio/meeting-en.m4a", 8.8, [(0, 0.25, 2.34), (1, 2.56, 6.97), (0, 7.17, 8.45)]),
@@ -204,7 +204,7 @@ def main():
     dl = downloads(released)
     mac_dl = dl["mac"][1]["dmg"] if "mac" in dl else DOWNLOAD
     common = {"SITE": SITE, "REPO": REPO, "DOWNLOAD": mac_dl, "VERSION": latest["version"], "REV": rev(),
-              "X": X, "X_LINK": f'<a href="{X}">@wquguru</a>'}
+              "X": X, "X_LINK": f'<a href="{X}">@sidalikharef</a>'}
 
     if os.path.isdir(OUT):
         shutil.rmtree(OUT)
@@ -251,7 +251,7 @@ def main():
                  CANONICAL=SITE + rel, HREFLANG=hreflang, LANG_LINKS=links, LANG_LINKS_FOOT=foot_links,
                  ALTS_JSON=json.dumps(alts), FONTS=FONT_BASE + FONT_EXTRA.get(code, "") + "&amp;display=swap",
                  SCENES="".join(f"<span>{e(x)}</span>" for x in t["scenes"]),
-                 SEND_JSON=json.dumps({"title": "知了 Cicada" if code == "zh" else "Cicada",
+                 SEND_JSON=json.dumps({"title": "Tarjuman",
                                        "copied": t["send_copied"], "prompt": t["send_prompt"]}, ensure_ascii=False))
         v["HEADER"] = fill(translate(read("header.html"), t), v)
         v["FOOTER"] = fill(translate(read("footer.html"), t), v)
@@ -281,7 +281,7 @@ def main():
                               f'    <div class="rows">{"".join(cards)}</div>\n  </section>')
         app_ld = {
             "@context": "https://schema.org", "@type": "SoftwareApplication",
-            "name": "知了 Cicada", "alternateName": ["知了", "Cicada"], "inLanguage": t["html_lang"],
+            "name": "Tarjuman", "alternateName": ["ترجمان", "Cicada"], "inLanguage": t["html_lang"],
             "description": t["ld_desc"],
             "applicationCategory": "BusinessApplication",
             "operatingSystem": ["macOS 14.4", "Windows 10", "Ubuntu 22.04", "Android 10", "iOS 26"],
@@ -337,7 +337,7 @@ def main():
     versions = "".join(f'<a href="#{anchor(r["version"])}"><b>{r["version"]}</b>'
                        f'<span>{r["date"] or "即将发布"}</span></a>' for r in log)
     crumbs_ld = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
-        {"@type": "ListItem", "position": 1, "name": "知了", "item": SITE},
+        {"@type": "ListItem", "position": 1, "name": "Tarjuman", "item": SITE},
         {"@type": "ListItem", "position": 2, "name": "更新日志", "item": SITE + "changelog/"}]}
     page("changelog.html", "zh", "changelog/", {
         "LATEST_VERSION": latest["version"], "LATEST_TITLE": e(latest["title"]),
@@ -357,9 +357,9 @@ def main():
             f"<content type=\"html\">{e('<p>' + e(r['summary']) + '</p><ul>' + body + '</ul>')}</content></entry>")
     write("feed.xml", '<?xml version="1.0" encoding="utf-8"?>\n'
           '<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="zh-CN">'
-          f'<title>知了更新日志</title><id>{SITE}changelog/</id>'
+          f'<title>Tarjuman 更新日志</title><id>{SITE}changelog/</id>'
           f'<link href="{SITE}changelog/"/><link rel="self" href="{SITE}feed.xml"/>'
-          f'<updated>{latest["date"]}T00:00:00Z</updated><author><name>wquguru</name><uri>{X}</uri></author>'
+          f'<updated>{latest["date"]}T00:00:00Z</updated><author><name>Tarjuman</name><uri>{REPO}</uri></author>'
           + "".join(entries) + "</feed>\n")
 
     write("sitemap.xml", '<?xml version="1.0" encoding="utf-8"?>\n'
