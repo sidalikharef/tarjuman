@@ -123,10 +123,10 @@ class FolderExportCard:
 
 
 def choose_folder(parent, current: str | None) -> str | None:
-    options = [(LF("Obsidian 库「%@」", os.path.basename(v)), L("在库里新建 Cicada 文件夹"), os.path.join(v, "Cicada"))
+    options = [(LF("Obsidian 库「%@」", os.path.basename(v)), L("在库里新建 Tarjuman 文件夹"), os.path.join(v, "Tarjuman"))
                for v in fx.all_vaults()[:3]]
     docs = documents_dir()
-    options.append((os.path.basename(docs) + " › Cicada", None, os.path.join(docs, "Cicada")))
+    options.append((os.path.basename(docs) + " › Tarjuman", None, os.path.join(docs, "Tarjuman")))
     options.append((L("其他文件夹…"), None, None))
     d = Gtk.Dialog(transient_for=parent, modal=True)
     d.set_title(L("存到哪里"))

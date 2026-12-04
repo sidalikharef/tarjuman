@@ -67,14 +67,14 @@ final class PiPSubtitles: NSObject, ObservableObject {
 
     private static func frame(_ c: Caption) -> CMSampleBuffer? {
         let image = UIGraphicsImageRenderer(size: size, format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }()).image { ctx in
-            UIColor(red: 0x15 / 255, green: 0x17 / 255, blue: 0x1C / 255, alpha: 1).setFill()
+            UIColor(red: 0x0B / 255, green: 0x11 / 255, blue: 0x20 / 255, alpha: 1).setFill()
             ctx.fill(CGRect(origin: .zero, size: size))
             let pad: CGFloat = 40
             let width = size.width - pad * 2
-            let accent = UIColor(red: 0xFF / 255, green: 0x8A / 255, blue: 0x63 / 255, alpha: 1)
+            let accent = UIColor(red: 0x61 / 255, green: 0xD8 / 255, blue: 0xD3 / 255, alpha: 1)
             accent.setFill()
             UIBezierPath(ovalIn: CGRect(x: pad, y: 42, width: 14, height: 14)).fill()
-            (L("知了 · 正在听") as NSString).draw(at: CGPoint(x: pad + 26, y: 30), withAttributes: [
+            (L("Tarjuman · 正在听") as NSString).draw(at: CGPoint(x: pad + 26, y: 30), withAttributes: [
                 .font: UIFont.systemFont(ofSize: 30, weight: .semibold), .foregroundColor: accent])
             let para = NSMutableParagraphStyle()
             para.lineBreakMode = .byTruncatingHead

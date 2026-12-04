@@ -188,7 +188,7 @@ class Controller:
         if not folder:
             return
         n = Gio.Notification.new(L("纪要没存到文件夹"))
-        n.set_body(LF("知了没有权限写入 %@。点按去设置", short_path(folder)))
+        n.set_body(LF("Tarjuman没有权限写入 %@。点按去设置", short_path(folder)))
         n.set_default_action("app.folder-settings")
         self.application.send_notification("folder-export", n)
         Log.d("folder export: notified denied")
@@ -386,8 +386,8 @@ class Controller:
             return
         self.settings.trayHintShown = True
         self.settings.save()
-        n = Gio.Notification.new(L("知了还在顶栏"))
-        n.set_body(L("从右上角的知了图标打开会议记录，或开始听。"))
+        n = Gio.Notification.new(L("Tarjuman还在顶栏"))
+        n.set_body(L("从右上角的Tarjuman图标打开会议记录，或开始听。"))
         self.application.send_notification("still-here", n)
 
     def set_ai_provider(self, provider: str) -> None:
@@ -511,7 +511,7 @@ class Controller:
         if self.settings.listenSource == "room":
             mic = self.room_mic()
             if mic is not None:
-                return SystemAudio(mic, L("知了 · 会议室")), "room"
+                return SystemAudio(mic, L("Tarjuman · 会议室")), "room"
             Log.d("room mic: none, listening to the computer instead")
         return SystemAudio(), "system"
 
@@ -547,7 +547,7 @@ class Controller:
         cancelled = self.echo.create(mic) if self.room_echo_cancel else None
         if cancelled is None:
             Log.d("hybrid: the room mic, gated while the computer plays speech that reaches it")
-        source = SystemAudio(cancelled or mic, L("知了 · 会议室"))
+        source = SystemAudio(cancelled or mic, L("Tarjuman · 会议室"))
         source.on_ended = self._room_lost
         return source, cancelled is None
 
@@ -834,7 +834,7 @@ class Controller:
             return
         if not self.settings.speakEnabled or not self.room.on:
             if not self.set_speak_enabled(True):
-                self.speak.problem = L("没能建好知了麦克风")
+                self.speak.problem = L("没能建好Tarjuman麦克风")
                 self.changed()
                 return
         real = self.room.real_mic
@@ -985,7 +985,7 @@ class App(Gtk.Application):
     def do_startup(self):
         Gtk.Application.do_startup(self)
         self.hold()
-        GLib.set_application_name(L("知了"))
+        GLib.set_application_name(L("Tarjuman"))
         self.controller = Controller(self)
         toggle = Gio.SimpleAction.new("toggle", None)
         toggle.connect("activate", lambda *_: self.controller.request_stop())

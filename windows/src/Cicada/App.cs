@@ -145,7 +145,7 @@ sealed class Controller
     {
         if (Environment.OSVersion.Version.Build < 19041)
         {
-            MessageBox.Show(L("知了需要 Windows 10 2004 或更新的版本。"), L("知了"));
+            MessageBox.Show(L("Tarjuman需要 Windows 10 2004 或更新的版本。"), L("Tarjuman"));
             application.Shutdown();
             return;
         }
@@ -181,7 +181,7 @@ sealed class Controller
         {
             if (Ling.HasKey) _ = Ling.Check();
             NotifyCableSpeaker();
-            if (Arrived == "--updated") Toast(LF("知了已更新到 %@", Version), L("会议记录、设置和 Ling key 都在。"));
+            if (Arrived == "--updated") Toast(LF("Tarjuman已更新到 %@", Version), L("会议记录、设置和 Ling key 都在。"));
             else if (Arrived is not null) FromInstaller();
         }
     }
@@ -205,7 +205,7 @@ sealed class Controller
     public void FromInstaller()
     {
         ShowRecords();
-        Toast(L("知了已经装好了"), L("下载的安装包可以删掉。"), ShowRecords);
+        Toast(L("Tarjuman已经装好了"), L("下载的安装包可以删掉。"), ShowRecords);
     }
 
     void Changed() => Dispatch.BeginInvoke(() =>
@@ -225,7 +225,7 @@ sealed class Controller
         if (!UpdateChecker.ShouldNotify(u.Version, Settings.UpdateNotified, Listen.Listening || Speak.State is not (SpeakEngine.Phase.Idle or SpeakEngine.Phase.Failed))) return;
         Settings.UpdateNotified = u.Version;
         Settings.Save();
-        Toast(LF("知了有新版本 %@", u.Version), u.Setup is not null ? L("点按安装，完成后自动重新打开") : L("点按下载"), InstallUpdate);
+        Toast(LF("Tarjuman有新版本 %@", u.Version), u.Setup is not null ? L("点按安装，完成后自动重新打开") : L("点按下载"), InstallUpdate);
         Log.Debug($"update: notified {u.Version}");
     }
 
@@ -234,10 +234,10 @@ sealed class Controller
     void SetUpTray()
     {
         idleIcon = LoadIcon();
-        liveIcon = WithDot(idleIcon, System.Drawing.Color.FromArgb(0xE8, 0x55, 0x2B));
+        liveIcon = WithDot(idleIcon, System.Drawing.Color.FromArgb(0x61, 0xD8, 0xD3));
         updateIcon = WithDot(idleIcon, System.Drawing.Color.FromArgb(0x6B, 0x70, 0x80));
         tray.Icon = idleIcon;
-        tray.Text = L("知了");
+        tray.Text = L("Tarjuman");
         tray.Visible = true;
         tray.MouseUp += (_, e) =>
         {
@@ -277,9 +277,9 @@ sealed class Controller
     {
         CheckProblem();
         tray.Icon = Listen.Listening || Problem is not null ? liveIcon : Updates.Available is not null ? updateIcon : idleIcon;
-        var text = Problem is { } p ? L("知了") + " · " + p
-            : Listen.Listening ? L("知了") + " · " + L("正在听")
-            : Updates.Available is { } u ? L("知了") + " · " + LF("有新版本 %@", u.Version) : L("知了");
+        var text = Problem is { } p ? L("Tarjuman") + " · " + p
+            : Listen.Listening ? L("Tarjuman") + " · " + L("正在听")
+            : Updates.Available is { } u ? L("Tarjuman") + " · " + LF("有新版本 %@", u.Version) : L("Tarjuman");
         tray.Text = text.Length > 127 ? text[..126] + "…" : text;
     }
 
@@ -341,7 +341,7 @@ sealed class Controller
         menu.Items.Add(Item(L("会议记录"), () => ShowRecords()));
         menu.Items.Add(Item(L("设置"), ShowSettings));
         menu.Items.Add(new Separator());
-        menu.Items.Add(Item(L("退出知了"), () => _ = Quit()));
+        menu.Items.Add(Item(L("退出Tarjuman"), () => _ = Quit()));
         menu.Closed += (_, _) => menuHost.Hide();
         menu.IsOpen = true;
     }
@@ -349,7 +349,7 @@ sealed class Controller
     void NotifyFolderDenied()
     {
         if (FolderExport.Folder is not { } folder) return;
-        Toast(L("纪要没存到文件夹"), LF("知了没有权限写入 %@。点按去设置", FolderExportUi.ShortPath(folder)), ShowFolderSettings);
+        Toast(L("纪要没存到文件夹"), LF("Tarjuman没有权限写入 %@。点按去设置", FolderExportUi.ShortPath(folder)), ShowFolderSettings);
     }
 
     public void ShowFolderSettings()
@@ -464,7 +464,7 @@ sealed class Controller
             Dispatch.BeginInvoke(() =>
             {
                 if (source is GatedSource && reason == "denied")
-                    Toast(L("听会议室要先允许麦克风"), L("Windows 不让知了用麦克风：设置 › 隐私和安全性 › 麦克风"), () => Open("ms-settings:privacy-microphone"));
+                    Toast(L("听会议室要先允许麦克风"), L("Windows 不让Tarjuman用麦克风：设置 › 隐私和安全性 › 麦克风"), () => Open("ms-settings:privacy-microphone"));
                 else if (source is GatedSource && reason == "none")
                     Toast(L("没有可用的麦克风"), L("插上麦克风后再开始听。"));
                 else if (source is GatedSource)
@@ -692,7 +692,7 @@ sealed class Controller
     {
         if (!Listen.Listening || Settings.ToldStillListening) return;
         Settings.ToldStillListening = true; Settings.Save();
-        Toast(L("知了还在听"), L("点任务栏右下角的知了图标再打开纪要。"), ShowNotes);
+        Toast(L("Tarjuman还在听"), L("点任务栏右下角的Tarjuman图标再打开纪要。"), ShowNotes);
     }
 
     public async Task PlaySample()
@@ -740,7 +740,7 @@ sealed class Controller
             if (TalkMic() is not { } m) { if (fakeMic is null) { Speak.Report(L("没找到麦克风")); return; } }
             else if (OpenTalkMic(m) is { } err)
             {
-                if (fakeMic is null) { Speak.Report(err == "denied" ? L("Windows 不让知了用麦克风：设置 › 隐私和安全性 › 麦克风") : L("麦克风打不开")); return; }
+                if (fakeMic is null) { Speak.Report(err == "denied" ? L("Windows 不让Tarjuman用麦克风：设置 › 隐私和安全性 › 麦克风") : L("麦克风打不开")); return; }
             }
         }
         Speak.BeginRecording();
@@ -933,7 +933,7 @@ sealed class Controller
     {
         if (Settings.TrayHintShown) return;
         Settings.TrayHintShown = true; Settings.Save();
-        Toast(L("知了还在任务栏右下角"), LF("关掉窗口不会退出，按 %@ 随时开始听。", Hotkey.Label.Replace('+', ' ')));
+        Toast(L("Tarjuman还在任务栏右下角"), LF("关掉窗口不会退出，按 %@ 随时开始听。", Hotkey.Label.Replace('+', ' ')));
     }
 
     public void ShowNotes()

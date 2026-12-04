@@ -11,25 +11,25 @@ namespace Cicada.App;
 static class Palette
 {
     static SolidColorBrush B(uint rgb) { var x = new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb)); x.Freeze(); return x; }
-    public static readonly SolidColorBrush Mica = B(0xF3F4F6);
+    public static readonly SolidColorBrush Mica = B(0xF8FAFC);
     public static readonly SolidColorBrush Surface = B(0xFFFFFF);
-    public static readonly SolidColorBrush SurfaceAlt = B(0xF7F8FA);
+    public static readonly SolidColorBrush SurfaceAlt = B(0xF8FAFC);
     public static readonly SolidColorBrush Subtle = B(0xF0F1F3);
     public static readonly SolidColorBrush Selected = B(0xE6E8EB);
     public static readonly SolidColorBrush Stroke = B(0xE3E5E8);
     public static readonly SolidColorBrush Line = B(0xE4E6EA);
     public static readonly SolidColorBrush StrokeSoft = B(0xEEF0F2);
     public static readonly SolidColorBrush ControlStroke = B(0xD5D8DD);
-    public static readonly SolidColorBrush Ink = B(0x15171C);
+    public static readonly SolidColorBrush Ink = B(0x0B1120);
     public static readonly SolidColorBrush Body = B(0x3D414A);
     public static readonly SolidColorBrush Secondary = B(0x5A5F6B);
     public static readonly SolidColorBrush Tertiary = B(0x6B7080);
-    public static readonly SolidColorBrush Live = B(0xE8552B);
-    public static readonly SolidColorBrush AccentFill = B(0xC9441D);
-    public static readonly SolidColorBrush AccentPale = B(0xFDEBE4);
-    public static readonly SolidColorBrush AccentText = B(0xA8370F);
-    public static readonly SolidColorBrush TimeLink = B(0xB33B14);
-    public static readonly SolidColorBrush Playing = B(0xFCEDE7);
+    public static readonly SolidColorBrush Live = B(0x61D8D3);
+    public static readonly SolidColorBrush AccentFill = B(0x0F766E);
+    public static readonly SolidColorBrush AccentPale = B(0xE6FAF8);
+    public static readonly SolidColorBrush AccentText = B(0x0F766E);
+    public static readonly SolidColorBrush TimeLink = B(0x0F766E);
+    public static readonly SolidColorBrush Playing = B(0xE6FAF8);
     public static readonly SolidColorBrush PlayerFill = B(0xF5F6F8);
     public static readonly SolidColorBrush Raised = B(0xF5F6F8);
     public static readonly SolidColorBrush Success = B(0x0F7B3F);
@@ -39,10 +39,10 @@ static class Palette
     public static readonly SolidColorBrush WarnBg = B(0xFFF6E5);
     public static readonly SolidColorBrush WarnStroke = B(0xF1DDB0);
     public static readonly SolidColorBrush WarnIcon = B(0x9D5D00);
-    public static readonly SolidColorBrush Night = B(0x15171C);
+    public static readonly SolidColorBrush Night = B(0x0B1120);
     public static readonly SolidColorBrush Toggle = B(0xD9DBE0);
     public static readonly SolidColorBrush FieldLine = B(0xD1D4D9);
-    public static readonly SolidColorBrush Page = B(0xF7F8FA);
+    public static readonly SolidColorBrush Page = B(0xF8FAFC);
     public static readonly SolidColorBrush NightText = B(0xB4B9C2);
     static readonly SolidColorBrush[] inks = [B(0x0F7B6C), B(0x7A4CC2), B(0xB03A7A), B(0x8A5A00)];
     public static SolidColorBrush Speaker(int n) => inks[(Math.Max(1, n) - 1) % inks.Length];

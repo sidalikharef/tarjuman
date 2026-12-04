@@ -93,14 +93,14 @@ class OverlayGuideActivity : Activity() {
                 body.addView(ui.title(L("让字幕浮在视频上"), 26f), ui.lp(top = 24))
                 body.addView(ui.text(L("需要打开“显示在其他应用上层”。只用来显示字幕卡片。"), 15f, Palette.secondary), ui.lp(top = 8))
                 bottom = ui.stack(4, ui.button(L("去打开"), "primary") { openSwitch() },
-                                     ui.textButton(L("先不用，在知了里看")) { finish() }).apply {
+                                     ui.textButton(L("先不用，在Tarjuman里看")) { finish() }).apply {
                     setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(20)); background = ui.rounded(Palette.card, 0)
                 }
             }
             Stage.Retry -> {
                 body.addView(ui.title(L("还没打开"), 26f), ui.lp(top = 4))
-                body.addView(ui.text(L("在列表里找到“知了”，把开关打开。"), 15f, Palette.secondary), ui.lp(top = 8))
-                bottom = ui.bottomBar(ui.button(L("在知了里看"), "quiet") { finish() }, ui.button(L("再去打开"), "primary") { openSwitch() })
+                body.addView(ui.text(L("在列表里找到“Tarjuman”，把开关打开。"), 15f, Palette.secondary), ui.lp(top = 8))
+                bottom = ui.bottomBar(ui.button(L("在Tarjuman里看"), "quiet") { finish() }, ui.button(L("再去打开"), "primary") { openSwitch() })
             }
             Stage.Unlock, Stage.LastStep -> {
                 val last = stage == Stage.LastStep
@@ -109,10 +109,10 @@ class OverlayGuideActivity : Activity() {
                 body.addView(steps(
                     step(1, L("点一次那个开关，系统提示已拒绝"), done = true),
                     step(2, L("打开应用信息，点右上角 ⋮ ›“允许受限制的设置”，再验证锁屏密码"), done = last, extra = if (last) null else menuSketch()),
-                    step(3, L("回到“显示在其他应用上层”，打开知了"), current = last),
+                    step(3, L("回到“显示在其他应用上层”，打开Tarjuman"), current = last),
                 ), ui.lp(top = 20))
                 if (!last) body.addView(ui.helper(L("看不到 ⋮？先去点一次那个开关，被拒绝后菜单才会出现。")), ui.lp(top = 14))
-                bottom = ui.bottomBar(ui.button(L("在知了里看"), "quiet") { finish() },
+                bottom = ui.bottomBar(ui.button(L("在Tarjuman里看"), "quiet") { finish() },
                     if (last) ui.button(L("打开开关"), "primary") { openSwitch() } else ui.button(L("打开应用信息"), "primary") { openAppInfo() })
             }
             Stage.Xiaomi -> {
@@ -125,7 +125,7 @@ class OverlayGuideActivity : Activity() {
                     step(3, L("提示“受限制的设置”时，先在应用详情右上角 ⋮ 解锁")),
                 ), ui.lp(top = 20))
                 body.addView(ui.helper(L("不同系统版本叫法略有不同，找带“悬浮窗”的那一项。")), ui.lp(top = 14))
-                bottom = ui.bottomBar(ui.button(L("在知了里看"), "quiet") { finish() }, ui.button(L("打开权限设置"), "primary") { openXiaomi() })
+                bottom = ui.bottomBar(ui.button(L("在Tarjuman里看"), "quiet") { finish() }, ui.button(L("打开权限设置"), "primary") { openXiaomi() })
             }
             Stage.Done -> {
                 body.gravity = Gravity.CENTER_HORIZONTAL

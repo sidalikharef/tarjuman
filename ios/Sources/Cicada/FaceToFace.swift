@@ -123,7 +123,7 @@ final class FaceToFace: ObservableObject {
         turnTask = Task {
             do {
                 guard await AVAudioApplication.requestRecordPermission() else {
-                    fail(L("请在设置里允许知了使用麦克风"))
+                    fail(L("请在设置里允许Tarjuman使用麦克风"))
                     return
                 }
                 if await Recognition.status(lang.locale) != .installed {

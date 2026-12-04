@@ -17,7 +17,7 @@ enum ExportFormat: String, CaseIterable, Identifiable {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("export-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let name = s.displayTitle.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
-        let url = dir.appendingPathComponent(name.isEmpty ? "Cicada" : name).appendingPathExtension(ext)
+        let url = dir.appendingPathComponent(name.isEmpty ? "Tarjuman" : name).appendingPathExtension(ext)
         switch self {
         case .markdown: try Data(TranscriptExport.markdown(s).utf8).write(to: url)
         case .srt: try Data(TranscriptExport.srt(s).utf8).write(to: url)

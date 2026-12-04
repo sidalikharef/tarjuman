@@ -25,7 +25,7 @@ static class Install
     {
         if (DebugServer.Send("setup quit") is null && !Running()) return;
         using var m = new Mutex(false, Mutex);
-        try { if (!m.WaitOne(TimeSpan.FromSeconds(30))) throw new IOException("Cicada didn't quit"); }
+        try { if (!m.WaitOne(TimeSpan.FromSeconds(30))) throw new IOException("Tarjuman didn't quit"); }
         catch (AbandonedMutexException) { }
         m.ReleaseMutex();
         Log.Debug("setup: the running copy quit");

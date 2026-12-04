@@ -773,7 +773,7 @@ class RecordActivity : Activity() {
 
     companion object {
         var current: RecordActivity? = null; private set
-        private val PLAYING_LINE = android.graphics.Color.parseColor("#FCEDE7")
+        private val PLAYING_LINE = android.graphics.Color.parseColor("#E6FAF8")
         private val TRACK = android.graphics.Color.parseColor("#E1E3E8")
     }
 }

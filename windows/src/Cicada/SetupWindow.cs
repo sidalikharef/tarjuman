@@ -39,7 +39,7 @@ sealed class SetupWindow : Window
     {
         this.mode = mode;
         this.from = from;
-        Title = mode == Mode.Uninstall ? L("卸载知了") : L("安装知了");
+        Title = mode == Mode.Uninstall ? L("卸载Tarjuman") : L("安装Tarjuman");
         Width = mode == Mode.Uninstall ? 520 : 600; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.CanMinimize;
         Background = Palette.Page; FontFamily = Palette.Font; Icon = AppIcon.Image;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -65,42 +65,42 @@ sealed class SetupWindow : Window
         if (phase is Phase.Working)
             return Page(upgrade ? L("正在更新…") : L("正在装…"), L("马上就好。"), Card(Progress()), null);
         if (phase is Phase.Failed)
-            return Page(upgrade ? L("没更新成功") : L("没装好"), L("知了没有改动，可以再试一次。"),
+            return Page(upgrade ? L("没更新成功") : L("没装好"), L("Tarjuman没有改动，可以再试一次。"),
                 Ui.InfoBar(Ui.Severity.Error, null, error ?? ""), Footer(null, Ui.Button(L("再试一次"), Start, Ui.Kind.Primary, height: 44)));
         if (upgrade)
         {
             var later = Ui.Button(L("以后再说"), Close, height: 44);
             var go = Ui.Button(busy ? L("开完会再更新") : L("更新"), Start, Ui.Kind.Primary, height: 44);
             go.IsEnabled = !busy;
-            return Page(L("更新知了"), LF("从 %@ 更新到 %@。会议记录、设置和 Ling key 都不动。", from ?? "", Controller.Version), null,
-                Footer(Ui.Text(busy ? L("知了正在听，这场会议结束后再更新") : L("知了会先退出，更新完自己再打开"), 13, Palette.Secondary), later, go));
+            return Page(L("更新Tarjuman"), LF("从 %@ 更新到 %@。会议记录、设置和 Ling key 都不动。", from ?? "", Controller.Version), null,
+                Footer(Ui.Text(busy ? L("Tarjuman正在听，这场会议结束后再更新") : L("Tarjuman会先退出，更新完自己再打开"), 13, Palette.Secondary), later, go));
         }
         var autoStartHelp = Ui.Helper(L("开会前不用再找它"));
         autoStartHelp.Margin = new Thickness(28, 4, 0, 0);
         var where = Ui.Text(LF("装在 %@", Install.Folder), 13, Palette.Secondary, wrap: false);
         where.TextTrimming = TextTrimming.CharacterEllipsis; where.ToolTip = Install.Folder;
-        return Page(L("把知了装到这台电脑"), L("装好后在开始菜单和任务栏右下角找到它。不需要管理员权限。"),
+        return Page(L("把Tarjuman装到这台电脑"), L("装好后在开始菜单和任务栏右下角找到它。不需要管理员权限。"),
             Card(Ui.Stack(16, Ui.Check(L("在开始菜单里放一个入口"), startMenu, v => startMenu = v),
-                Ui.Stack(0, Ui.Check(L("开机时启动知了"), autoStart, v => autoStart = v), autoStartHelp))),
+                Ui.Stack(0, Ui.Check(L("开机时启动Tarjuman"), autoStart, v => autoStart = v), autoStartHelp))),
             Footer(Ui.Row(8, Ui.Icon(Icons.Lock, 14, Palette.Secondary), where), Ui.Button(L("安装"), Start, Ui.Kind.Primary, height: 44)));
     }
 
     FrameworkElement UninstallPage()
     {
         if (phase is Phase.Done)
-            return Page(L("知了已经卸载"), keepRecords ? LF("会议记录留在 %@。", Paths.Root) : L("会议记录和设置也删掉了。"), null,
+            return Page(L("Tarjuman已经卸载"), keepRecords ? LF("会议记录留在 %@。", Paths.Root) : L("会议记录和设置也删掉了。"), null,
                 Footer(null, Ui.Button(L("知道了"), Close, Ui.Kind.Primary, height: 44)), logo: true);
         if (phase is Phase.Working) return Page(L("正在卸载…"), L("马上就好。"), null, null);
         int count = 0;
         try { if (Directory.Exists(Paths.Sessions)) count = Directory.GetDirectories(Paths.Sessions).Length; } catch { }
-        var keepHelp = Ui.Helper(L("以后再装知了还能看到；也能拷给 Mac 版"));
+        var keepHelp = Ui.Helper(L("以后再装Tarjuman还能看到；也能拷给 Mac 版"));
         keepHelp.Margin = new Thickness(28, 4, 0, 0);
         var card = Card(Ui.Stack(0, Ui.Check(LF("留下会议记录（%@ 场）", count), keepRecords, v => keepRecords = v), keepHelp));
         var cancel = Ui.Button(L("取消"), Close, height: 44);
         var go = Ui.Button(busy ? L("结束会议并卸载") : L("卸载"), Start, Ui.Kind.Danger, height: 44);
-        return Page(L("卸载知了？"), L("开始菜单入口、开机启动和知了本身都会删掉。"),
+        return Page(L("卸载Tarjuman？"), L("开始菜单入口、开机启动和Tarjuman本身都会删掉。"),
             phase is Phase.Failed ? Ui.Stack(12, Ui.InfoBar(Ui.Severity.Error, null, error ?? ""), card) : card,
-            Footer(busy ? Ui.Text(L("知了正在听：先存好这场会议再卸载"), 13, Palette.Secondary) : null, cancel, go), logo: false);
+            Footer(busy ? Ui.Text(L("Tarjuman正在听：先存好这场会议再卸载"), 13, Palette.Secondary) : null, cancel, go), logo: false);
     }
 
     void Start()
@@ -139,7 +139,7 @@ sealed class SetupWindow : Window
 
     FrameworkElement Progress()
     {
-        string[] steps = [L("复制知了"), L("在开始菜单里放入口"), L("登记到“设置 › 应用”，以后从那里卸载")];
+        string[] steps = [L("复制Tarjuman"), L("在开始菜单里放入口"), L("登记到“设置 › 应用”，以后从那里卸载")];
         var bar = new Grid { Height = 4, Margin = new Thickness(0, 0, 0, 18) };
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(done, 0.15), GridUnitType.Star) });
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(steps.Length - Math.Min(done, steps.Length), GridUnitType.Star) });

@@ -314,7 +314,7 @@ struct SpeakerUndoBar: View {
         HStack(spacing: 14) {
             Text(text).font(.subheadline).foregroundStyle(.white).lineLimit(2)
             Spacer(minLength: 0)
-            Button("撤销", action: undo).font(.subheadline.weight(.semibold)).foregroundStyle(Color(red: 0.99, green: 0.93, blue: 0.906))
+            Button("撤销", action: undo).font(.subheadline.weight(.semibold)).foregroundStyle(Ink.ground)
                 .frame(minHeight: 44)
         }
         .padding(.horizontal, 18)

@@ -71,7 +71,7 @@ class Overlay(private val app: CicadaApp) {
         val left = if (width > 0) (dm.widthPixels - width) / 2 else 0
         val p = WindowManager.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, flags(), PixelFormat.TRANSLUCENT).apply {
-            title = "Cicada floating window"
+            title = "Tarjuman floating window"
             when (mode) {
                 "subtitles" -> { gravity = Gravity.BOTTOM or Gravity.START; x = left; y = ui.dp(64) }
                 "bubble" -> { gravity = Gravity.TOP or Gravity.START; x = dm.widthPixels - ui.dp(76); y = (dm.heightPixels * 0.45).toInt() }
@@ -121,7 +121,7 @@ class Overlay(private val app: CicadaApp) {
     private fun buildNotes(frame: FrameLayout, p: WindowManager.LayoutParams) {
         val card = LinearLayout(app).apply {
             orientation = LinearLayout.VERTICAL
-            background = ui.rounded(Palette.card, 24, Color.parseColor("#1015171C"))
+            background = ui.rounded(Palette.card, 24, Color.parseColor("#100B1120"))
             elevation = ui.dp(10).toFloat()
             setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(16))
         }
@@ -163,7 +163,7 @@ class Overlay(private val app: CicadaApp) {
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Palette.card) }
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, FrameLayout.LayoutParams(ui.dp(46), ui.dp(46), Gravity.CENTER))
-            contentDescription = L("知了") + " · " + L("正在听")
+            contentDescription = L("Tarjuman") + " · " + L("正在听")
         }
         column.addView(bubble, LinearLayout.LayoutParams(ui.dp(60), ui.dp(60)))
         val chip = ui.text(NotesViews.clock(app), 12f, Color.WHITE, bold = true).apply {

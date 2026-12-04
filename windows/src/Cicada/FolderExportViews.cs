@@ -50,7 +50,7 @@ static class FolderExportUi
     {
         var options = new List<(string Title, string? Detail, string? Path)>();
         foreach (var v in FolderExportFormat.ObsidianVaults().Take(3))
-            options.Add((LF("Obsidian 库「%@」", FolderExportFormat.LastName(v)), L("在库里新建 Cicada 文件夹"), Path.Combine(v, "Cicada")));
+            options.Add((LF("Obsidian 库「%@」", FolderExportFormat.LastName(v)), L("在库里新建 Tarjuman 文件夹"), Path.Combine(v, "Tarjuman")));
         var documents = FolderExportFormat.DocumentsFolder;
         options.Add((ShortPath(documents), null, documents));
         options.Add((L("其他文件夹…"), null, null));
@@ -125,7 +125,7 @@ sealed partial class SettingsWindow
         {
             FolderExporter.Kind.Denied => (LF("没有权限写入 %@", shortPath),
                 waiting > 0 ? LF("%lld 场会议没存上，允许后自动补存", waiting)
-                : shielded ? L("在 Windows 安全中心里允许知了，或换个文件夹") : L("换个文件夹，或在它的属性里允许写入")),
+                : shielded ? L("在 Windows 安全中心里允许Tarjuman，或换个文件夹") : L("换个文件夹，或在它的属性里允许写入")),
             FolderExporter.Kind.Missing => (LF("找不到 %@", shortPath), L("接上或换个文件夹后自动补存")),
             _ => (L("没存上"), problem.Message ?? ""),
         };

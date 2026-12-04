@@ -383,7 +383,7 @@ class ShareSheet(private val activity: Activity, private val ui: Ui, private val
             "rate_limited", "too_many_shares" -> L("分享得太频繁了，请稍后再试。")
             "review_unavailable" -> L("敏感内容检查暂时不可用，没有检查就不会分享。请稍后再试。")
             "sharing_off" -> L("分享功能暂时关闭了。")
-            "update_required" -> L("请先更新知了。")
+            "update_required" -> L("请先更新Tarjuman。")
             "too_large" -> L("这场会议太长，可以只分享纪要。")
             "bad_document" -> L("这场会议没有可分享的内容。")
             "network" -> L("连不上 cicada.indaloop.app，请检查网络。")

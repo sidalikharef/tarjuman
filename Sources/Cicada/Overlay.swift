@@ -461,8 +461,9 @@ final class OverlayView: NSView {
     var dragMode: Bool?
     var micOn = false
 
-    private let orange = NSColor(srgbRed: 1.0, green: 0.71, blue: 0.62, alpha: 1)
-    private let accent = NSColor(srgbRed: 0.91, green: 0.33, blue: 0.17, alpha: 1)
+    private let speakTint = NSColor(srgbRed: 0.714, green: 0.631, blue: 1.0, alpha: 1)
+    private let accent = NSColor(srgbRed: 0.059, green: 0.463, blue: 0.431, alpha: 1)
+    private let live = NSColor(srgbRed: 0.38, green: 0.847, blue: 0.827, alpha: 1)
 
     override var isFlipped: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -517,7 +518,7 @@ final class OverlayView: NSView {
             let pill = NSRect(x: barRect.midX - 23, y: barRect.minY, width: 46, height: 18)
             NSColor(calibratedWhite: 0.05, alpha: 0.75).setFill()
             NSBezierPath(roundedRect: pill, xRadius: 9, yRadius: 9).fill()
-            accent.setFill()
+            live.setFill()
             NSBezierPath(ovalIn: NSRect(x: pill.minX + 12, y: pill.midY - 2.5, width: 5, height: 5)).fill()
             NSColor.white.withAlphaComponent(0.5).setFill()
             NSBezierPath(ovalIn: NSRect(x: pill.minX + 21, y: pill.midY - 1.5, width: 3, height: 3)).fill()
@@ -532,7 +533,7 @@ final class OverlayView: NSView {
         if hover {
             let outline = NSBezierPath(roundedRect: bar.insetBy(dx: -3, dy: -3), xRadius: radius + 3, yRadius: radius + 3)
             outline.lineWidth = 1.5
-            (snapped ? accent : NSColor.white.withAlphaComponent(0.5)).setStroke()
+            (snapped ? live : NSColor.white.withAlphaComponent(0.5)).setStroke()
             outline.stroke()
         }
 
@@ -582,8 +583,8 @@ final class OverlayView: NSView {
             case .translating: label = L("同传 · 翻译中…  ") + s.source
             case .speaking, .idle: label = s.source.isEmpty ? L("同传") : L("同传 · 你：") + s.source
             }
-            draw(label, font: srcFont(fs), color: orange.withAlphaComponent(0.8), maxLines: 1)
-            draw(s.translation, font: speakFont(fs), color: orange, maxLines: 2)
+            draw(label, font: srcFont(fs), color: speakTint.withAlphaComponent(0.8), maxLines: 1)
+            draw(s.translation, font: speakFont(fs), color: speakTint, maxLines: 2)
         }
 
         if hover {
@@ -599,7 +600,7 @@ final class OverlayView: NSView {
             p.stroke()
 
             let m = micRect
-            (micOn ? NSColor(srgbRed: 0.99, green: 0.93, blue: 0.906, alpha: 1) : NSColor(calibratedWhite: 0.94, alpha: 1)).setFill()
+            (micOn ? NSColor(srgbRed: 0.902, green: 0.98, blue: 0.973, alpha: 1) : NSColor(calibratedWhite: 0.94, alpha: 1)).setFill()
             NSBezierPath(roundedRect: m, xRadius: 8, yRadius: 8).fill()
             let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
                 .applying(.init(paletteColors: [micOn ? accent : NSColor(calibratedWhite: 0.08, alpha: 1)]))

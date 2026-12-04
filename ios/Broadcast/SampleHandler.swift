@@ -14,7 +14,7 @@ final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         guard let (port, token) = Self.endpoint(), let p = NWEndpoint.Port(rawValue: port) else {
-            queue.async { self.finish(Self.L("先在知了里点开始听")) }
+            queue.async { self.finish(Self.L("先在Tarjuman里点开始听")) }
             return
         }
         let params = NWParameters.tcp
@@ -28,7 +28,7 @@ final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
                 self.ready = true
                 self.watch(c)
             case .waiting, .failed:
-                self.finish(Self.L(self.ready ? "知了已结束收听" : "先在知了里点开始听"))
+                self.finish(Self.L(self.ready ? "Tarjuman已结束收听" : "先在Tarjuman里点开始听"))
             default:
                 break
             }
@@ -53,7 +53,7 @@ final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
     private func watch(_ c: NWConnection) {
         c.receive(minimumIncompleteLength: 1, maximumLength: 64) { [weak self, weak c] _, _, complete, error in
             guard let self, let c else { return }
-            if complete || error != nil { self.finish(Self.L("知了已结束收听")) } else { self.watch(c) }
+            if complete || error != nil { self.finish(Self.L("Tarjuman已结束收听")) } else { self.watch(c) }
         }
     }
 

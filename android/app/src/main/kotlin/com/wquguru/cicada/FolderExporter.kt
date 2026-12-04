@@ -45,7 +45,7 @@ class FolderExporter(private val app: CicadaApp) {
     val on get() = settings.exportOn && settings.exportFolder.isNotEmpty()
     val tree: Uri? get() = settings.exportFolder.takeIf { it.isNotEmpty() }?.let(Uri::parse)
 
-    val shortPath: String get() = settings.exportName.ifEmpty { "Cicada" }
+    val shortPath: String get() = settings.exportName.ifEmpty { "Tarjuman" }
 
     fun file(id: String): Uri? {
         if (!on || index.folder != settings.exportFolder || index.files[id] == null) return null
@@ -264,8 +264,8 @@ class FolderExporter(private val app: CicadaApp) {
         val n = Notification.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(L("纪要没存到文件夹"))
-            .setContentText(LF("知了没有权限写入 %@。点按去设置", shortPath))
-            .setStyle(Notification.BigTextStyle().bigText(LF("知了没有权限写入 %@。点按去设置", shortPath)))
+            .setContentText(LF("Tarjuman没有权限写入 %@。点按去设置", shortPath))
+            .setStyle(Notification.BigTextStyle().bigText(LF("Tarjuman没有权限写入 %@。点按去设置", shortPath)))
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()

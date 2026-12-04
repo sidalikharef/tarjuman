@@ -181,7 +181,7 @@ final class RoomListen: ObservableObject {
         let allowed = cast ? true : await AVAudioApplication.requestRecordPermission()
         guard allowed else {
             problem = .microphone
-            fail(L("请在设置里允许知了使用麦克风"))
+            fail(L("请在设置里允许Tarjuman使用麦克风"))
             return
         }
         do {

@@ -34,7 +34,7 @@ sealed class Onboarding : Window
         this.app = app;
         this.installed = installed;
         if (installed) autoStart = AutoStart.Enabled;
-        Title = L("设置知了");
+        Title = L("设置Tarjuman");
         Width = 860; Height = 640; ResizeMode = ResizeMode.CanMinimize;
         Background = Palette.Page; FontFamily = Palette.Font; Icon = AppIcon.Image;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -122,7 +122,7 @@ sealed class Onboarding : Window
         if (step == badgeStep)
         {
             var note = Ui.Row(10, Ui.Badge(L("已装好"), new SolidColorBrush(Color.FromRgb(0xE3, 0xF1, 0xE8)), Palette.Success),
-                Ui.Text(L("开始菜单里有知了了，安装包可以删掉"), 12, Palette.Secondary, wrap: false));
+                Ui.Text(L("开始菜单里有Tarjuman了，安装包可以删掉"), 12, Palette.Secondary, wrap: false));
             note.Margin = new Thickness(0, 0, 0, 14);
             s.Children.Add(note);
         }
@@ -412,11 +412,11 @@ sealed class Onboarding : Window
         sources.ColumnDefinitions.Add(new ColumnDefinition());
         sources.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
         sources.ColumnDefinitions.Add(new ColumnDefinition());
-        var theirs = Source(L("对方的声音"), Ui.Badge(L("这一步")), [L("会议软件"), L("扬声器"), L("知了：字幕和纪要")], on: true);
+        var theirs = Source(L("对方的声音"), Ui.Badge(L("这一步")), [L("会议软件"), L("扬声器"), L("Tarjuman：字幕和纪要")], on: true);
         var yours = Source(L("你的声音 · 麦克风"), Ui.Badge(L("第 4 步再用"), Palette.Mica, Palette.Secondary), [L("麦克风"), L("同声传译"), L("对方听到译文")], on: false);
         Grid.SetColumn(yours, 2);
         sources.Children.Add(theirs); sources.Children.Add(yours);
-        return Page(L("让知了听到电脑里的声音"), L("会议里对方说的话从电脑扬声器放出来，字幕和纪要都从这里来。Windows 上不用授权。"), card, sources);
+        return Page(L("让Tarjuman听到电脑里的声音"), L("会议里对方说的话从电脑扬声器放出来，字幕和纪要都从这里来。Windows 上不用授权。"), card, sources);
     }
 
     static FrameworkElement Source(string title, FrameworkElement badge, string[] flow, bool on)
@@ -609,11 +609,11 @@ sealed class Onboarding : Window
             Children =
             {
                 TrayPicture(),
-                Gap(Beside(Ui.Text(L("拖不动？在任务栏设置里打开“知了”"), 13, Palette.Body), settings), 16),
+                Gap(Beside(Ui.Text(L("拖不动？在任务栏设置里打开“Tarjuman”"), 13, Palette.Body), settings), 16),
             },
         });
         FrameworkElement Key(string what, string keys) => Gap(Ui.Spread(Ui.Text(what, 14, Palette.Ink, wrap: false), Ui.Keycap(keys)), 14);
-        var startup = Ui.Check(L("开机时启动知了"), autoStart, v => autoStart = v);
+        var startup = Ui.Check(L("开机时启动Tarjuman"), autoStart, v => autoStart = v);
         startup.Margin = new Thickness(0, 28, 0, 0);
         var keys = StepCard(new StackPanel
         {
@@ -625,7 +625,7 @@ sealed class Onboarding : Window
                 startup,
             },
         });
-        return Page(L("好了，知了住在任务栏右下角"), L("Windows 会先把新图标收进 ^ 里。拖出来放在时钟旁边，开会时一眼就能看到。"), Columns(pin, keys, 260));
+        return Page(L("好了，Tarjuman住在任务栏右下角"), L("Windows 会先把新图标收进 ^ 里。拖出来放在时钟旁边，开会时一眼就能看到。"), Columns(pin, keys, 260));
     }
 
     static FrameworkElement TrayPicture()

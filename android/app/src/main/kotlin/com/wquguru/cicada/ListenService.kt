@@ -93,10 +93,10 @@ class ListenService : Service() {
             val file = app.importing
             val blocking = if (file == null) app.ling.blocking else null
             val title = when {
-                file != null -> L("知了 · 正在转写") + " " + (session?.sourceFile ?: "")
+                file != null -> L("Tarjuman · 正在转写") + " " + (session?.sourceFile ?: "")
                 ending != null -> app.endingTitle(ending)
-                listen.sourceKind == "mic" -> L("知了 · 面对面")
-                else -> L("知了 · 正在听手机里的声音")
+                listen.sourceKind == "mic" -> L("Tarjuman · 面对面")
+                else -> L("Tarjuman · 正在听手机里的声音")
             }
             val text = if (file != null) "${cicada.Languages.clock(file.done)} / ${cicada.Languages.clock(file.total)}"
                 else if (ending != null) app.endingDetail(ending) else blocking ?: listen.problem ?: line?.let { it.dst ?: it.shown } ?: L("等有人说话…")

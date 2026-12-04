@@ -31,7 +31,7 @@ sealed class NotesWindow : Window
         ShowActivated = false;
         ResizeMode = ResizeMode.CanResizeWithGrip;
         FontFamily = Palette.Font;
-        Title = L("知了");
+        Title = L("Tarjuman");
         SourceInitialized += (_, _) =>
         {
             Native.MakeNonActivating(this);
@@ -217,7 +217,7 @@ sealed class NotesWindow : Window
             {
                 var mic = Ui.IconButton(Icons.Mic, app.MicOn ? L("关闭麦克风") : L("打开麦克风"), () => app.SetMic(!app.MicOn),
                                         app.MicOn ? NightAccent : Palette.NightText, 32, 15, onDark: true);
-                if (app.MicOn) mic.Background = new SolidColorBrush(Color.FromArgb(0x33, 0xE8, 0x55, 0x2B));
+                if (app.MicOn) mic.Background = new SolidColorBrush(Color.FromArgb(0x33, 0x61, 0xD8, 0xD3));
                 buttons.Children.Add(Gap(mic, 6));
                 var stop = Ui.IconButton("M7,7 H13 V13 H7 Z", L("结束"), app.RequestStop, NightAccent, 32, 14, fill: true, onDark: true);
                 stop.Background = new SolidColorBrush(Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF));
@@ -239,7 +239,7 @@ sealed class NotesWindow : Window
         else
         {
             left.Children.Add(AppIcon.Small(18));
-            left.Children.Add(Gap(Ui.Text(L("知了"), 14, Palette.Ink, FontWeights.Bold, wrap: false), 8));
+            left.Children.Add(Gap(Ui.Text(L("Tarjuman"), 14, Palette.Ink, FontWeights.Bold, wrap: false), 8));
         }
         var right = new StackPanel { Orientation = Orientation.Horizontal };
         right.Children.Add(Ui.IconButton(Icons.Subtitles, L("换成字幕条"), () => app.SetView("subtitles"), Palette.Body, 34, 16));
@@ -351,7 +351,7 @@ sealed class NotesWindow : Window
         return new Border { Background = Palette.Night, CornerRadius = new CornerRadius(14), Padding = new Thickness(16, 14, 16, 14), Child = stack, MinHeight = 96 };
     }
 
-    static readonly SolidColorBrush NightAccent = new(Color.FromRgb(0xFF, 0x8A, 0x5C)), NightBody = new(Color.FromRgb(0xD9, 0xDC, 0xE1));
+    static readonly SolidColorBrush NightAccent = new(Color.FromRgb(0xB6, 0xA1, 0xFF)), NightBody = new(Color.FromRgb(0xD9, 0xDC, 0xE1));
 
     FrameworkElement TabRow()
     {
@@ -591,7 +591,7 @@ sealed class NotesWindow : Window
     {
         var tag = Ui.Row(5, Ui.Text(who, 12, ink ?? Palette.AccentText, FontWeights.SemiBold, wrap: false), new Border
         {
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x73, 0xE8, 0x55, 0x2B)), BorderThickness = new Thickness(1),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x73, 0x7C, 0x5C, 0xFF)), BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 0, 5, 1), VerticalAlignment = VerticalAlignment.Center,
             Child = Ui.Text(L("同传"), 10, Palette.AccentText, wrap: false),
         });

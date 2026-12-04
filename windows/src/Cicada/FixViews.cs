@@ -67,7 +67,7 @@ static class FixViews
                 if (r.ReadLocalValue(TextElement.ForegroundProperty) != DependencyProperty.UnsetValue) piece.Foreground = r.Foreground;
                 if (marked[from])
                 {
-                    piece.Background = current ? Palette.Live : Palette.AccentPale;
+                    piece.Background = current ? Palette.AccentFill : Palette.AccentPale;
                     piece.Foreground = current ? Brushes.White : Palette.AccentText;
                 }
                 t.Inlines.Add(piece);

@@ -41,7 +41,7 @@ sealed class Hotkey : IDisposable
 static class AutoStart
 {
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    static string Name => Paths.Dev ? "Cicada Dev" : "Cicada";
+    static string Name => Paths.Dev ? "Tarjuman Dev" : "Tarjuman";
     static string Command(string exe) => $"\"{exe}\" --background" + (Paths.Dev ? " --dev" : "");
 
     public static void Refresh()

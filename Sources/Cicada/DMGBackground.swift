@@ -5,9 +5,9 @@ enum DMGBackground {
     static let appIcon = CGPoint(x: 170, y: 175)
     static let applicationsIcon = CGPoint(x: 470, y: 175)
 
-    private static let ink = NSColor(srgbRed: 0.082, green: 0.09, blue: 0.11, alpha: 1)
+    private static let ink = NSColor(srgbRed: 0.043, green: 0.067, blue: 0.125, alpha: 1)
     private static let secondary = NSColor(srgbRed: 0.353, green: 0.373, blue: 0.42, alpha: 1)
-    private static let orange = NSColor(srgbRed: 0.91, green: 0.33, blue: 0.17, alpha: 1)
+    private static let accent = NSColor(srgbRed: 0.059, green: 0.463, blue: 0.431, alpha: 1)
     private static let grey = NSColor(srgbRed: 0.42, green: 0.44, blue: 0.5, alpha: 1)
 
     static func render(to url: URL, scale: Int) throws {
@@ -28,13 +28,13 @@ enum DMGBackground {
     }
 
     private static func draw(_ ctx: CGContext) {
-        ctx.setFillColor(CGColor(srgbRed: 0.965, green: 0.969, blue: 0.976, alpha: 1))
+        ctx.setFillColor(CGColor(srgbRed: 0.973, green: 0.98, blue: 0.988, alpha: 1))
         ctx.fill(CGRect(origin: .zero, size: size))
 
-        text("把知了拖进应用程序", size: 22, weight: .semibold, color: ink, centerX: size.width / 2, top: 28)
+        text("把Tarjuman拖进应用程序", size: 22, weight: .semibold, color: ink, centerX: size.width / 2, top: 28)
         text("然后在应用程序或启动台里打开它", size: 13, weight: .regular, color: secondary, centerX: size.width / 2, top: 62)
 
-        ctx.setStrokeColor(orange.cgColor)
+        ctx.setStrokeColor(accent.cgColor)
         ctx.setLineWidth(3)
         ctx.setLineCap(.round)
         ctx.setLineDash(phase: 0, lengths: [0.1, 9])
@@ -73,7 +73,7 @@ enum DMGBackground {
             let tw = (step.title as NSString).size(withAttributes: titleAttrs).width
             let left = card.midX - (tw + 24) / 2
             let badge = CGRect(x: left, y: card.minY + 22, width: 18, height: 18)
-            ctx.setFillColor(orange.cgColor)
+            ctx.setFillColor(accent.cgColor)
             ctx.fillEllipse(in: badge)
             text("\(i + 1)", size: 11, weight: .bold, color: .white, centerX: badge.midX, top: badge.minY + 2)
             text(step.title, size: 13, weight: .semibold, color: ink, x: badge.maxX + 6, top: badge.minY)

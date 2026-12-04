@@ -118,7 +118,7 @@ class SettingsActivity : Activity() {
             (if (android.os.Build.VERSION.SDK_INT >= 33) listOf(ui.listRow(L("添加到快捷设置"), L("下拉通知栏，一键开始或结束听")) { addTile() }) else emptyList()) +
             listOf(updateRow())))
         val version = packageManager.getPackageInfo(packageName, 0).versionName
-        page.addView(ui.helper("${L("知了")} $version · Android").apply { gravity = Gravity.CENTER; setPadding(0, ui.dp(20), 0, 0) })
+        page.addView(ui.helper("${L("Tarjuman")} $version · Android").apply { gravity = Gravity.CENTER; setPadding(0, ui.dp(20), 0, 0) })
     }
 
     @Deprecated("Deprecated in Java")
@@ -140,7 +140,7 @@ class SettingsActivity : Activity() {
     private fun addTile() {
         if (android.os.Build.VERSION.SDK_INT < 33) return
         getSystemService(android.app.StatusBarManager::class.java).requestAddTileService(
-            android.content.ComponentName(this, ListenTile::class.java), L("知了"),
+            android.content.ComponentName(this, ListenTile::class.java), L("Tarjuman"),
             android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_notification), mainExecutor) { result ->
             Log.d("tile: add request result $result")
         }

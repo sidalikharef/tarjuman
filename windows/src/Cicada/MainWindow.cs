@@ -54,7 +54,7 @@ sealed class MainWindow : Window
     {
         this.app = app;
         selected = select;
-        Title = L("会议记录") + " · " + L("知了");
+        Title = L("会议记录") + " · " + L("Tarjuman");
         Width = 1180; Height = Math.Min(780, SystemParameters.WorkArea.Height - 24); MinWidth = 860; MinHeight = 520;
         Background = Palette.Surface; FontFamily = Palette.Font; Icon = AppIcon.Image;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -280,13 +280,13 @@ sealed class MainWindow : Window
     {
         var s = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 480, Margin = new Thickness(24, 40, 24, 60) };
         var mark = AppIcon.Small(72);
-        mark.Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Color.FromRgb(0xE8, 0x55, 0x2B), Opacity = 0.25, BlurRadius = 26, ShadowDepth = 8, Direction = 270 };
+        mark.Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Color.FromRgb(0x0B, 0x11, 0x20), Opacity = 0.25, BlurRadius = 26, ShadowDepth = 8, Direction = 270 };
         s.Children.Add(mark);
         var left = app.SetupLeft;
         var title = Ui.Text(left > 0 ? LF("还差 %@ 步就能用", left) : L("还没有会议"), 26, Palette.Ink, FontWeights.Bold, wrap: false);
         title.HorizontalAlignment = HorizontalAlignment.Center; title.Margin = new Thickness(0, 26, 0, 8);
         s.Children.Add(title);
-        var line = Ui.Text(left > 0 ? L("知了把电脑里放出来的会议声音变成字幕和纪要。") : L("打开会议或视频，开始听后，每一场都会存在这里。"), 15, Palette.Secondary);
+        var line = Ui.Text(left > 0 ? L("Tarjuman把电脑里放出来的会议声音变成字幕和纪要。") : L("打开会议或视频，开始听后，每一场都会存在这里。"), 15, Palette.Secondary);
         line.TextAlignment = TextAlignment.Center;
         s.Children.Add(line);
         if (left > 0) { s.Children.Add(Checklist()); return s; }
@@ -325,7 +325,7 @@ sealed class MainWindow : Window
             var disc = new Border
             {
                 Width = 26, Height = 26, CornerRadius = new CornerRadius(13), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0),
-                Background = done ? Palette.Ink : now ? Palette.Live : Palette.Surface, BorderBrush = done ? Palette.Ink : now ? Palette.Live : Palette.Line, BorderThickness = new Thickness(1),
+                Background = done ? Palette.Ink : now ? Palette.AccentFill : Palette.Surface, BorderBrush = done ? Palette.Ink : now ? Palette.AccentFill : Palette.Line, BorderThickness = new Thickness(1),
                 Child = done ? Ui.Icon(Icons.Check, 13, Brushes.White, stroke: 2) : Center(Ui.Text(failed ? "!" : (i + 1).ToString(), 12, now ? Brushes.White : Palette.Body, FontWeights.Bold, wrap: false)),
             };
             var head = Ui.Row(8, Ui.Text(title, 14, done ? Palette.Secondary : Palette.Ink, done ? FontWeights.Normal : Palette.Strong, wrap: false));
@@ -374,8 +374,8 @@ sealed class MainWindow : Window
         bars.Clear(); clock = null;
         var sep = new Border { Width = 1, Height = 14, Background = Palette.Line, VerticalAlignment = VerticalAlignment.Center };
         var content = left > 0
-            ? Ui.Row(9, AppIcon.Small(22), Ui.Text(L("知了"), 13, Palette.Ink, FontWeights.Heavy, wrap: false), sep, Ui.Text(LF("还差 %@ 步", left), 13, Palette.AccentText, Palette.Strong, wrap: false), Ui.Text(L("继续设置"), 11, Palette.Secondary, wrap: false))
-            : Ui.Row(9, AppIcon.Small(22), Ui.Text(L("知了"), 13, Palette.Ink, FontWeights.Heavy, wrap: false), sep, Ui.Text(app.AutoEnded ? L("会议已自动结束") : L("开始听"), 13, Palette.Ink, Palette.Strong, wrap: false), Ui.Text(Hotkey.Label.Replace('+', ' '), 11, Palette.Secondary, wrap: false));
+            ? Ui.Row(9, AppIcon.Small(22), Ui.Text(L("Tarjuman"), 13, Palette.Ink, FontWeights.Heavy, wrap: false), sep, Ui.Text(LF("还差 %@ 步", left), 13, Palette.AccentText, Palette.Strong, wrap: false), Ui.Text(L("继续设置"), 11, Palette.Secondary, wrap: false))
+            : Ui.Row(9, AppIcon.Small(22), Ui.Text(L("Tarjuman"), 13, Palette.Ink, FontWeights.Heavy, wrap: false), sep, Ui.Text(app.AutoEnded ? L("会议已自动结束") : L("开始听"), 13, Palette.Ink, Palette.Strong, wrap: false), Ui.Text(Hotkey.Label.Replace('+', ' '), 11, Palette.Secondary, wrap: false));
         return Capsule(content, Palette.Surface, Palette.Line, 32, new Thickness(5, 0, 12, 0),
             left > 0 ? () => { if (app.KeyStepFailed && app.Ling.HasKey) app.ShowAISettings(); else app.ShowOnboarding(); } : () => _ = app.ToggleListening(), left > 0 ? L("继续设置") : L("开始听"));
     }
@@ -835,7 +835,7 @@ sealed class MainWindow : Window
         r.Card.Background = current ? Palette.Playing : r.Marked ? Palette.AccentPale : hover ? Palette.Raised : Brushes.Transparent;
         r.Bars.Visibility = current && playing ? Visibility.Visible : r.Playable ? Visibility.Hidden : Visibility.Collapsed;
         if (r.Time is not { } time) return;
-        time.Foreground = current || hover ? Palette.Live : time.Tag as string == "time" ? Palette.TimeLink : Palette.Tertiary;
+        time.Foreground = current || hover ? Palette.AccentText : time.Tag as string == "time" ? Palette.TimeLink : Palette.Tertiary;
         time.FontWeight = current || hover ? FontWeights.SemiBold : FontWeights.Normal;
         if (r.ShowsPlay == hover) return;
         r.ShowsPlay = hover;

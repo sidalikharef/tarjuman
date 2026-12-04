@@ -14,12 +14,20 @@ if Gio.SettingsSchemaSource.get_default().lookup(schema, True):
     keys.set_strv("custom-keybindings", [p for p in keys.get_strv("custom-keybindings") if p not in ours])
     Gio.Settings.sync()
 PY
-  echo "Cicada removed."; exit 0
+  echo "Tarjuman removed."; exit 0
 fi
-missing=""
-python3 -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' 2>/dev/null || missing="$missing python3-gi gir1.2-gtk-3.0"
-python3 -c 'import ctypes.util, sys; sys.exit(0 if ctypes.util.find_library("pulse-simple") else 1)' || missing="$missing libpulse0"
-if [ -n "$missing" ]; then echo "Cicada needs:$missing  (sudo apt install$missing)"; exit 1; fi
+missing=0
+python3 -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' 2>/dev/null || missing=1
+python3 -c 'import ctypes.util, sys; sys.exit(0 if ctypes.util.find_library("pulse-simple") else 1)' || missing=1
+if [ "$missing" = 1 ]; then
+  echo "Tarjuman needs GTK 3, PyGObject and the PulseAudio client libraries."
+  if command -v dnf >/dev/null 2>&1; then
+    echo "  sudo dnf install python3-gobject gtk3 pulseaudio-libs"
+  else
+    echo "  sudo apt install python3-gi gir1.2-gtk-3.0 libpulse0"
+  fi
+  exit 1
+fi
 [ "$1" = "--check" ] && exit 0
 rm -rf "$lib" && mkdir -p "$lib" "$bin" "$share/applications" "$share/icons/hicolor/scalable/apps"
 cp -R "$src/cicada" "$src/lproj" "$src/bin" "$lib/"
@@ -31,4 +39,4 @@ ln -sf "$lib/bin/cicada" "$bin/cicada"
 sed "s|@BIN@|$lib/bin/cicada|" "$src/com.wquguru.cicada.desktop" > "$share/applications/com.wquguru.cicada.desktop"
 cp "$src/cicada.svg" "$share/icons/hicolor/scalable/apps/cicada.svg"
 gtk-update-icon-cache -q "$share/icons/hicolor" 2>/dev/null || true
-echo "Cicada installed: open it from the app grid (知了 / Cicada)."
+echo "Tarjuman installed: open it from the app grid."

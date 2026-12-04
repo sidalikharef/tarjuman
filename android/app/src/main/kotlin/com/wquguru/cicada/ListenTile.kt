@@ -35,7 +35,7 @@ class ListenTile : TileService() {
         val app = cicada
         val listening = app.listen.listening
         tile.state = if (listening) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.label = L("知了")
+        tile.label = L("Tarjuman")
         tile.subtitle = when {
             listening -> NotesViews.status(app)
             app.settings.source == "mic" -> L("面对面")

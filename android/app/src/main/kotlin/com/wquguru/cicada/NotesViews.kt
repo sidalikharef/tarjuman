@@ -323,7 +323,7 @@ object NotesViews {
         box.addView(LinearLayout(ui.context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = ui.rounded(0xB3FDEBE4.toInt(), 12)
+            background = ui.rounded(0xB3E6FAF8.toInt(), 12)
             setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12))
             if (generating) {
                 addView(android.widget.ProgressBar(ui.context).apply {

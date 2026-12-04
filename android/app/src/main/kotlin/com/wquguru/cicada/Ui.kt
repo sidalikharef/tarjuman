@@ -21,9 +21,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 
 object Palette {
-    val ground = Color.parseColor("#F3F4F6")
+    val ground = Color.parseColor("#F8FAFC")
     val card = Color.WHITE
-    val ink = Color.parseColor("#15171C")
+    val ink = Color.parseColor("#0B1120")
     val body = Color.parseColor("#3D414A")
     val secondary = Color.parseColor("#5A5F6B")
     val tertiary = Color.parseColor("#6B7080")
@@ -31,10 +31,10 @@ object Palette {
     val divider = Color.parseColor("#EEF0F2")
     val outline = Color.parseColor("#C9CCD3")
     val selected = Color.parseColor("#E9EAED")
-    val accent = Color.parseColor("#E8552B")
-    val accentPale = Color.parseColor("#FDEBE4")
-    val link = Color.parseColor("#B33B14")
-    val scrim = Color.parseColor("#EB15171C")
+    val accent = Color.parseColor("#0F766E")
+    val accentPale = Color.parseColor("#E6FAF8")
+    val link = Color.parseColor("#0F766E")
+    val scrim = Color.parseColor("#EB0B1120")
     val onScrim = Color.parseColor("#D7D9DE")
 }
 
@@ -79,7 +79,7 @@ class Ui(val context: Context) {
 
     fun ripple(base: Drawable?, radius: Number = 0, dark: Boolean = false): Drawable {
         val mask = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(radius).toFloat() }
-        val tint = if (dark) 0x33FFFFFF else 0x1F15171C
+        val tint = if (dark) 0x33FFFFFF else 0x1F0B1120
         return RippleDrawable(ColorStateList.valueOf(tint), base, mask)
     }
 
@@ -198,8 +198,8 @@ class Ui(val context: Context) {
 
     fun lift(v: View, level: Int = 3) {
         v.elevation = dp(level).toFloat()
-        v.outlineAmbientShadowColor = 0x6615171C
-        v.outlineSpotShadowColor = 0x6615171C
+        v.outlineAmbientShadowColor = 0x660B1120
+        v.outlineSpotShadowColor = 0x660B1120
     }
 
     fun roundButton(res: Int, label: String, onWhite: Boolean = false, onClick: () -> Unit) = FrameLayout(context).apply {

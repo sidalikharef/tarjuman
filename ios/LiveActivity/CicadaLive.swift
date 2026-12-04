@@ -47,10 +47,11 @@ private struct LiveButtons: View {
 }
 
 private enum LiveInk {
-    static let ink = Color(red: 0x15 / 255, green: 0x17 / 255, blue: 0x1C / 255)
-    static let accent = Color(red: 0xE8 / 255, green: 0x55 / 255, blue: 0x2B / 255)
+    static let ink = Color(red: 0x0B / 255, green: 0x11 / 255, blue: 0x20 / 255)
+    static let accent = Color(red: 0x0F / 255, green: 0x76 / 255, blue: 0x6E / 255)
+    static let live = Color(red: 0x61 / 255, green: 0xD8 / 255, blue: 0xD3 / 255)
     static let grey = Color(red: 0x5A / 255, green: 0x5F / 255, blue: 0x6B / 255)
-    static let ground = Color(red: 0xF3 / 255, green: 0xF4 / 255, blue: 0xF6 / 255)
+    static let ground = Color(red: 0xF8 / 255, green: 0xFA / 255, blue: 0xFC / 255)
 }
 
 private struct LiveLogo: View {
@@ -114,7 +115,7 @@ struct ListenLiveActivity: Widget {
                     HStack(spacing: 8) {
                         LiveLogo(size: 26)
                         Text(context.state.paused ? "已暂停" : "正在听").font(.footnote.weight(.semibold))
-                            .foregroundStyle(context.state.paused ? .white.opacity(0.6) : LiveInk.accent)
+                            .foregroundStyle(context.state.paused ? .white.opacity(0.6) : LiveInk.live)
                     }
                     .padding(.leading, 4)
                 }
@@ -137,7 +138,7 @@ struct ListenLiveActivity: Widget {
                 }
             } compactLeading: {
                 HStack(spacing: 5) {
-                    Circle().fill(context.state.paused ? LiveInk.grey : LiveInk.accent).frame(width: 7, height: 7)
+                    Circle().fill(context.state.paused ? LiveInk.grey : LiveInk.live).frame(width: 7, height: 7)
                     LiveLogo(size: 20)
                 }
             } compactTrailing: {
@@ -145,13 +146,13 @@ struct ListenLiveActivity: Widget {
                     Image(systemName: "pause.fill").font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.6))
                 } else {
                     Elapsed(since: context.attributes.startedAt)
-                        .font(.caption.weight(.semibold)).foregroundStyle(LiveInk.accent)
+                        .font(.caption.weight(.semibold)).foregroundStyle(LiveInk.live)
                         .frame(maxWidth: 46)
                 }
             } minimal: {
-                Circle().fill(context.state.paused ? LiveInk.grey : LiveInk.accent).frame(width: 9, height: 9)
+                Circle().fill(context.state.paused ? LiveInk.grey : LiveInk.live).frame(width: 9, height: 9)
             }
-            .keylineTint(LiveInk.accent)
+            .keylineTint(LiveInk.live)
         }
     }
 }
