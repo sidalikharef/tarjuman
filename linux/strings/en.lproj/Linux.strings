@@ -297,3 +297,17 @@
 "暂停" = "Pause";
 "继续" = "Resume";
 "已暂停" = "Paused";
+"开始录音" = "Start recording";
+"麦克风" = "Microphone";
+"系统音频" = "System audio";
+"显示实时字幕" = "Show live overlay";
+"草稿" = "Draft";
+"录音中" = "Recording";
+"处理中" = "Processing";
+"已完成" = "Completed";
+"已中断" = "Interrupted";
+"失败" = "Failed";
+"参与者" = "Participants";
+"文件与导出" = "Files & exports";
+"翻译" = "Translation";
+"还没有内容" = "No content yet";

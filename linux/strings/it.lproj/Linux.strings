@@ -73,3 +73,17 @@
 "暂停" = "Pausa";
 "继续" = "Riprendi";
 "已暂停" = "In pausa";
+"开始录音" = "Avvia registrazione";
+"麦克风" = "Microfono";
+"系统音频" = "Audio di sistema";
+"显示实时字幕" = "Mostra overlay live";
+"草稿" = "Bozza";
+"录音中" = "Registrazione";
+"处理中" = "Elaborazione";
+"已完成" = "Completato";
+"已中断" = "Interrotto";
+"失败" = "Errore";
+"参与者" = "Partecipanti";
+"文件与导出" = "File ed esportazioni";
+"翻译" = "Traduzione";
+"还没有内容" = "Nessun contenuto";

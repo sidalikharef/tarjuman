@@ -574,6 +574,15 @@ class Controller:
             self.listen.toggle_pause()
             self.changed()
 
+    def start_meeting(self, session_id: str | None = None) -> None:
+        if self.listen.listening:
+            return
+        self.start_listening(*self.heard_source(), session_id=session_id)
+
+    def stop_meeting(self) -> None:
+        if self.listen.listening:
+            self.request_stop(self.records_window if self.records_open else None)
+
     def room_mic(self) -> str:
         if self.forced_room_mic:
             return self.forced_room_mic

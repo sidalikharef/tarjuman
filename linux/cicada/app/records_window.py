@@ -924,7 +924,7 @@ class RecordsWindow(Gtk.Window):
         GLib.timeout_add(200, lambda: self._centre(row) or False)
 
     def _resized(self, _w, alloc) -> None:
-        if self.columns is not None:
+        if self.columns is not None and hasattr(self.columns, "get_orientation"):
             want = Gtk.Orientation.HORIZONTAL if alloc.width >= 1000 else Gtk.Orientation.VERTICAL
             if self.columns.get_orientation() != want:
                 self.columns.set_orientation(want)
@@ -933,6 +933,95 @@ class RecordsWindow(Gtk.Window):
                     self.pinned_heads.set_visible(want == Gtk.Orientation.HORIZONTAL)
 
     pinned_heads = None
+
+    def _meeting_toolbar(self, s, live: bool) -> Gtk.Widget:
+        bar = ui.hbox(8)
+        bar.set_valign(Gtk.Align.CENTER)
+        # Start / Pause / End
+        if live:
+            paused = bool(getattr(self.app.listen, "paused", False))
+            bar.pack_start(ui.button(L("继续") if paused else L("暂停"), self.app.toggle_pause, "outline"), False, False, 0)
+            bar.pack_start(ui.button(L("结束会议"), self.app.stop_meeting, "dangertext"), False, False, 0)
+        else:
+            def start():
+                if self.app.listen.listening:
+                    self.toasts.show(L("已有会议正在进行中"))
+                    return
+                self.app.start_meeting(s.id)
+            start_btn = ui.button(L("开始录音"), start, "darkbtn")
+            if s.deletedAt is not None:
+                start_btn.set_sensitive(False)
+            bar.pack_start(start_btn, False, False, 0)
+
+        # Mic mute (room mic)
+        mic = Gtk.ToggleButton(label=L("麦克风"))
+        mic.set_active(self.app.settings.listenSource in ("room", "both"))
+        def mic_toggled(btn):
+            self.app.set_mic(btn.get_active())
+        mic.connect("toggled", mic_toggled)
+        bar.pack_start(mic, False, False, 0)
+
+        # System audio toggle
+        sysb = Gtk.ToggleButton(label=L("系统音频"))
+        sysb.set_active(self.app.settings.listenSource in ("system", "both"))
+        def sys_toggled(btn):
+            on = btn.get_active()
+            if on and self.app.settings.listenSource == "room":
+                self.app.settings.listenSource = "both"
+            elif on:
+                self.app.settings.listenSource = "system" if not mic.get_active() else "both"
+            elif mic.get_active():
+                self.app.settings.listenSource = "room"
+            else:
+                # keep at least one source; default to system
+                self.app.settings.listenSource = "system"
+                btn.set_active(True)
+                return
+            self.app.settings.save()
+            if self.app.listen.listening and self.app.listen.source_kind != "file":
+                # for running session, only mic side can be toggled safely here
+                if self.app.settings.listenSource in ("room", "both"):
+                    self.app._start_room_side()
+                else:
+                    self.app._stop_room_side()
+            self.app.changed()
+        sysb.connect("toggled", sys_toggled)
+        bar.pack_start(sysb, False, False, 0)
+
+        # Audio source selector
+        src = Gtk.ComboBoxText()
+        for v, label in [("system", L("电脑里的声音")), ("room", L("房间里的声音")), ("both", L("电脑 + 房间"))]:
+            src.append(v, label)
+        src.set_active_id(self.app.settings.listenSource or "system")
+        def src_changed(cb):
+            val = cb.get_active_id() or "system"
+            self.app.settings.listenSource = val
+            self.app.settings.save()
+            mic.handler_block_by_func(mic_toggled) if False else None
+            mic.set_active(val in ("room", "both"))
+            sysb.set_active(val in ("system", "both"))
+            self.app.changed()
+        src.connect("changed", src_changed)
+        bar.pack_start(src, False, False, 0)
+
+        # Overlay visibility
+        overlay = ui.button(L("显示实时字幕"), self.app.show_notes, "outline")
+        bar.pack_start(overlay, False, False, 0)
+
+        # Status / timer / languages / provider
+        state = s.effective_state
+        status = {
+            "draft": L("草稿"),
+            "recording": L("录音中"),
+            "paused": L("已暂停"),
+            "processing": L("处理中"),
+            "completed": L("已完成"),
+            "interrupted": L("已中断"),
+            "failed": L("失败"),
+        }.get(state, state)
+        info = ui.text(f"{status} · {clock(s.duration)} · {self.app.ling.provider.name}", 12, "secondary", wrap=False)
+        bar.pack_end(info, False, False, 0)
+        return ui.panel(ui.pad(bar, 8, 10), "notice")
 
     def _pinned_bar(self, s) -> Gtk.Widget:
         title = Gtk.Button()
@@ -960,7 +1049,8 @@ class RecordsWindow(Gtk.Window):
             trans.pack_end(ui.segmented([("both", L("双语")), ("dst", L("只看译文"))], self.mode, mode), False, False, 0)
         heads.pack_start(ui.pad(trans, 0, 10, 0, 10), True, True, 0)
         heads.set_no_show_all(True)
-        heads.set_visible(self.columns is None or self.columns.get_orientation() == Gtk.Orientation.HORIZONTAL)
+        is_box = self.columns is not None and hasattr(self.columns, "get_orientation")
+        heads.set_visible((not is_box) or self.columns.get_orientation() == Gtk.Orientation.HORIZONTAL)
         for c in heads.get_children():
             c.show_all()
         self.pinned_heads = heads
@@ -1277,22 +1367,91 @@ class RecordsWindow(Gtk.Window):
         top.pack_end(actions, False, False, 0)
         d.pack_start(top, False, False, 0)
         self.top_box = top
+        d.pack_start(ui.gap(self._meeting_toolbar(s, live), 12), False, False, 0)
         recording = self._audio_view(s, audio)
         if recording is not None:
             d.pack_start(ui.gap(recording, 14), False, False, 0)
 
-        self.columns = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=40)
-        self.columns.set_homogeneous(True)
-        self.columns.set_margin_top(24)
+        self.tabs = Gtk.Notebook()
+        self.tabs.set_margin_top(18)
         self.notes_col = self._notes_column(s, live)
         self._notes_key = self._notes_state(s, live)
-        self.columns.pack_start(self.notes_col, True, True, 0)
-        self.columns.pack_start(self._transcript_column(s), True, True, 0)
-        d.pack_start(self.columns, False, False, 0)
+        transcript_col = self._transcript_column(s)
+
+        # Translation tab (simple list)
+        trans_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        ui.pad(trans_box, 10, 10)
+        for l in s.lines:
+            if l.dst:
+                row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                row.pack_start(ui.text(clock(l.t) + "  " + (l.dst or ""), 13, "ink", selectable=True), False, False, 0)
+                if l.src and l.src != l.dst:
+                    row.pack_start(ui.text(l.src, 11, "tertiary", selectable=True), False, False, 0)
+                trans_box.pack_start(row, False, False, 0)
+        if not s.lines:
+            trans_box.pack_start(ui.text(L("还没有内容"), 13, "secondary"), False, False, 0)
+        trans_scroll = Gtk.ScrolledWindow()
+        trans_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        trans_scroll.add(trans_box)
+
+        # Participants tab
+        participants = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        ui.pad(participants, 10, 10)
+        nums = speakers.numbers(s.lines)
+        names = speakers.names(s)
+        seen = []
+        for l in s.lines:
+            if l.speaker == "me":
+                key = ("me", None)
+            else:
+                key = ("them", l.voice)
+            if key in seen:
+                continue
+            seen.append(key)
+            label = L("我") if l.speaker == "me" else speakers.speaker_name(l, nums, names)
+            participants.pack_start(ui.text(label, 13, "ink", wrap=False), False, False, 0)
+        if not seen:
+            participants.pack_start(ui.text(L("说话人会在识别到不同声音后出现"), 13, "secondary"), False, False, 0)
+
+        # Files / exports tab
+        files = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        ui.pad(files, 10, 10)
+        files.pack_start(ui.text(L("导出"), 14, "heading", bold=True, wrap=False), False, False, 0)
+        files.pack_start(ui.button(L("导出…"), lambda: self.export(s), "outline"), False, False, 0)
+        files.pack_start(ui.text(L("录音文件"), 14, "heading", bold=True, wrap=False), False, False, 8)
+        audio_path = self.app.store.audio_path(s.id)
+        if os.path.isfile(audio_path):
+            files.pack_start(ui.text(audio_path, 12, "secondary", selectable=True), False, False, 0)
+        else:
+            files.pack_start(ui.text(L("这条会议没有录音"), 12, "secondary"), False, False, 0)
+
+        def add_tab(widget, label):
+            sc = Gtk.ScrolledWindow()
+            sc.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+            sc.add(widget)
+            self.tabs.append_page(sc, Gtk.Label(label=label))
+
+        # Notes tab
+        notes_wrap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        notes_wrap.pack_start(self.notes_col, True, True, 0)
+        add_tab(notes_wrap, L("纪要"))
+
+        # Transcript tab
+        trans_wrap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        trans_wrap.pack_start(transcript_col, True, True, 0)
+        add_tab(trans_wrap, L("文字记录"))
+
+        # Translation
+        self.tabs.append_page(trans_scroll, Gtk.Label(label=L("翻译")))
+        add_tab(participants, L("参与者"))
+        add_tab(files, L("文件与导出"))
+
+        d.pack_start(self.tabs, True, True, 0)
+        self.columns = self.tabs  # keep attribute name for existing code paths
         self._resized(self, self.get_allocation())
         d.show_all()
-        for old in self.pinned.get_children():
-            old.destroy()
+        for child in self.pinned.get_children():
+            child.destroy()
         bar = self._pinned_bar(s)
         self.pinned.pack_start(bar, True, True, 0)
         bar.show_all()
