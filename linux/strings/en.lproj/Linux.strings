@@ -284,3 +284,13 @@
 "可以在会议菜单里把会议移动到文件夹。" = "Use the meeting menu to move a meeting into a folder.";
 "这个文件夹是空的" = "This folder is empty";
 "可以在会议菜单里把会议移动到这里。" = "Use the meeting menu to move meetings here.";
+"创建会议" = "Create meeting";
+"立即开始" = "Start now";
+"选项" = "Options";
+"实时翻译" = "Live translation";
+"自动生成纪要" = "Auto notes";
+"录制音频" = "Record audio";
+"音频来源" = "Audio source";
+"系统默认麦克风" = "System default microphone";
+"在线会议主持（发起/加入视频会议）尚未接入；当前支持本地录音/系统音频/麦克风捕获。" = "Online meeting hosting (start/join video meetings) is not connected yet; local recording/system audio/microphone capture is supported.";
+"已有会议正在进行中" = "A meeting is already in progress";

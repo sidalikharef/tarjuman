@@ -59,3 +59,14 @@
 "可以在会议菜单里把会议移动到文件夹。" = "Usa il menu della riunione per spostarla in una cartella.";
 "这个文件夹是空的" = "Questa cartella è vuota";
 "可以在会议菜单里把会议移动到这里。" = "Usa il menu della riunione per spostare qui le riunioni.";
+"创建会议" = "Crea riunione";
+"立即开始" = "Avvia ora";
+"可选" = "Opzionale";
+"选项" = "Opzioni";
+"实时翻译" = "Traduzione live";
+"自动生成纪要" = "Note automatiche";
+"录制音频" = "Registra audio";
+"音频来源" = "Sorgente audio";
+"系统默认麦克风" = "Microfono predefinito di sistema";
+"在线会议主持（发起/加入视频会议）尚未接入；当前支持本地录音/系统音频/麦克风捕获。" = "L’hosting di riunioni online (avvia/entra in videochiamata) non è ancora collegato; sono supportati registrazione locale, audio di sistema e microfono.";
+"已有会议正在进行中" = "Una riunione è già in corso";

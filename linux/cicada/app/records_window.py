@@ -491,7 +491,136 @@ class RecordsWindow(Gtk.Window):
         return L("更早")
 
     def _new_meeting(self) -> None:
-        s = self.app.store.create()
+        dlg = Gtk.Dialog(title=L("新建会议"), transient_for=self, flags=0)
+        dlg.add_button(L("取消"), Gtk.ResponseType.CANCEL)
+        dlg.add_button(L("创建会议"), Gtk.ResponseType.OK)
+        start_btn = dlg.add_button(L("立即开始"), Gtk.ResponseType.APPLY)
+        ui.classes(start_btn, "suggested-action")
+        box = dlg.get_content_area()
+        ui.pad(box, 14, 18, 14, 18)
+        grid = Gtk.Grid(column_spacing=10, row_spacing=10)
+        box.pack_start(grid, False, False, 0)
+
+        title = Gtk.Entry()
+        title.set_placeholder_text(session_store.default_title(datetime.now().astimezone()))
+        desc = Gtk.Entry()
+        desc.set_placeholder_text(L("可选"))
+
+        def combo(options, active):
+            c = Gtk.ComboBoxText()
+            for val, label in options:
+                c.append(val, label)
+            c.set_active_id(active)
+            return c
+
+        names = {code: name for name, code in TARGETS}
+        source_opts = [("auto", L("自动识别"))] + [(c, names.get(c, c)) for c in ["ar","en","fr","it","zh-CN","ja","ko","es","de","pt","ru","tr"]]
+        source_opts.append(("ar-DZ", "Algerian Darija (experimental)"))
+        target_opts = [(c, names.get(c, c)) for c in ["ar","en","fr","it","zh-CN","zh-TW","ja","ko","es","de","pt","ru","tr"]]
+        summary_opts = [("default", L("跟随系统")), ("source", L("会议原文"))] + [(c, names.get(c, c)) for c in ["ar","en","fr","it","zh-CN","ja","ko"]]
+        source_c = combo(source_opts, getattr(self.app.settings, "sourceLanguage", "auto") or "auto")
+        target_c = combo(target_opts, self.app.settings.target_code)
+        summary_c = combo(summary_opts, getattr(self.app.settings, "summaryLanguage", "default") or "default")
+
+        # audio source
+        audio_opts = [("system", L("电脑里的声音")), ("room", L("房间里的声音")), ("both", L("电脑 + 房间"))]
+        audio_c = combo(audio_opts, self.app.settings.listenSource or "system")
+        mics = roommic.list_inputs()
+        mic_c = Gtk.ComboBoxText()
+        mic_c.append("", L("系统默认麦克风"))
+        for m in mics:
+            mic_c.append(m.get("name", ""), m.get("description", m.get("name", "")))
+        mic_c.set_active_id(self.app.settings.roomMic or "")
+
+        rec = Gtk.CheckButton(label=L("录制音频"))
+        rec.set_active(self.app.settings.recordAudio)
+        live_tr = Gtk.CheckButton(label=L("实时翻译"))
+        live_tr.set_active(True)
+        live_tr.set_sensitive(False)
+        notes_auto = Gtk.CheckButton(label=L("自动生成纪要"))
+        notes_auto.set_active(True)
+        notes_auto.set_sensitive(False)
+
+        provider = ui.text(self.app.ling.provider.name, 12, "secondary", wrap=False)
+        mode = ui.text(getattr(self.app.settings, "aiMode", "cloud"), 12, "secondary", wrap=False)
+
+        rows = [
+            (L("标题"), title),
+            (L("描述"), desc),
+            (L("识别语言"), source_c),
+            (L("翻译成"), target_c),
+            (L("纪要语言"), summary_c),
+            (L("音频来源"), audio_c),
+            (L("麦克风"), mic_c),
+        ]
+        for i, (label, widget) in enumerate(rows):
+            lab = Gtk.Label(label=label, xalign=1)
+            ui.classes(lab, "secondary")
+            grid.attach(lab, 0, i, 1, 1)
+            widget.set_hexpand(True)
+            grid.attach(widget, 1, i, 1, 1)
+
+        opts = ui.vbox(6, rec, live_tr, notes_auto)
+        grid.attach(Gtk.Label(label=L("选项"), xalign=1), 0, len(rows), 1, 1)
+        grid.attach(opts, 1, len(rows), 1, 1)
+        info = ui.text(L("在线会议主持（发起/加入视频会议）尚未接入；当前支持本地录音/系统音频/麦克风捕获。"), 11, "tertiary")
+        info.set_margin_top(8)
+        box.pack_start(info, False, False, 0)
+        prov = ui.hbox(12, ui.text(L("AI 服务"), 11, "secondary", wrap=False), provider, ui.text(L("模式"), 11, "secondary", wrap=False), mode)
+        prov.set_margin_top(6)
+        box.pack_start(prov, False, False, 0)
+
+        dlg.set_default_response(Gtk.ResponseType.APPLY)
+        box.show_all()
+        resp = dlg.run()
+        values = {
+            "title": title.get_text().strip(),
+            "description": desc.get_text().strip(),
+            "source": source_c.get_active_id() or "auto",
+            "target": target_c.get_active_id() or self.app.settings.target_code,
+            "summary": summary_c.get_active_id() or "default",
+            "listen_source": audio_c.get_active_id() or "system",
+            "mic": mic_c.get_active_id() or "",
+            "record": rec.get_active(),
+        }
+        dlg.destroy()
+        if resp not in (Gtk.ResponseType.OK, Gtk.ResponseType.APPLY):
+            return
+
+        s = self.app.store.create(values["title"], values["description"])
+        self.app.store.set_languages(s.id, source=values["source"], target=values["target"], summary=values["summary"])
+        # apply meeting-scoped settings for this session
+        self.app.settings.listenSource = values["listen_source"]
+        self.app.settings.roomMic = values["mic"]
+        self.app.settings.recordAudio = values["record"]
+        if values["target"]:
+            self.app.settings.target = values["target"]
+        if values["source"]:
+            self.app.settings.sourceLanguage = values["source"]
+        self.app.settings.save()
+
+        if resp == Gtk.ResponseType.APPLY:
+            # start listening using existing prepared session
+            if not self.app.listen.listening:
+                self.app.start_listening(*self.app.heard_source(), session_id=s.id)
+            else:
+                # keep as draft but do not start a conflicting session
+                with self.app.store._gate:
+                    sess = self.app.store.get(s.id)
+                    if sess and sess.endedAt is None:
+                        sess.endedAt = sess.startedAt
+                self.app.store._mark_dirty(s.id)
+                self.app.store.flush()
+                self.toasts.show(L("已有会议正在进行中"))
+        else:
+            # Draft meeting: keep record but mark as not-live/ended to avoid recovery confusion.
+            with self.app.store._gate:
+                sess = self.app.store.get(s.id)
+                if sess and sess.endedAt is None:
+                    sess.endedAt = sess.startedAt
+            self.app.store._mark_dirty(s.id)
+            self.app.store.flush()
+
         self.selected = s.id
         self.nav = "all"
         self.fill()

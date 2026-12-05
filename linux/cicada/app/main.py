@@ -706,7 +706,7 @@ class Controller:
         if answer == Gtk.ResponseType.ACCEPT and self.listen.listening and self.listen.session_id == sid:
             self.stop_listening()
 
-    def start_listening(self, source, kind: str, checked: bool = False) -> None:
+    def start_listening(self, source, kind: str, checked: bool = False, session_id: str | None = None) -> None:
         if self.listen.listening:
             return
         if not self.ling.has_key:
@@ -732,7 +732,7 @@ class Controller:
         self.notices.start()
         room = self._room_side_source() if kind == "both" else None
         self.fixes.meeting_started()
-        self.listen.start(source, kind, mic=kind == "room")
+        self.listen.start(source, kind, mic=kind == "room", session_id=session_id)
         if room is not None:
             self.listen.start_room(*room)
         self.show_notes()

@@ -229,10 +229,23 @@ class ListenEngine:
     def hears_room_too(self) -> bool:
         return self._room is not None
 
-    def start(self, source, kind: str, mic: bool = False) -> None:
+    def start(self, source, kind: str, mic: bool = False, session_id: str | None = None) -> None:
         if self.listening:
             return
-        session = self.store.begin()
+        session = None
+        if session_id:
+            session = self.store.get(session_id)
+            if session is not None and session.deletedAt is None:
+                # reuse an existing prepared meeting
+                with self.store._gate:
+                    self.store.live = session.id
+                    session.endedAt = None
+                self.store._mark_dirty(session.id)
+                self.store._fire(session.id)
+            else:
+                session = None
+        if session is None:
+            session = self.store.begin()
         self.session_id = session.id
         self.source_kind = kind
         with self._gate:
