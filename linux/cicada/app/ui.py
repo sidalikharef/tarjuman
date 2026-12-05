@@ -468,13 +468,55 @@ button.choicecard:hover { border-color: #0B1120; }
 .topbar-ink { color: #E9EAEE; }
 .topbar-pill { background-color: #34363C; border-radius: 10px; }
 .topbar-ring { background-color: rgba(97,216,211,0.22); border: 1.5px solid #61D8D3; border-radius: 7px; }
+
+/* Dark theme */
+.dark .ground, .dark.ground { background-color: #111827; }
+.dark .sheet, .dark .sheet viewport, .dark.sheet { background-color: #0F172A; }
+.dark .soft-bar { background-color: #111827; }
+.dark .pinned-bar { background-color: #0F172A; border-bottom: 1px solid #243044; }
+.dark headerbar.cicada { background-color: #0F172A; color: #E5EDF7; }
+.dark headerbar.cicada.ground-bar { background-color: #111827; }
+.dark headerbar.cicada .title { color: #F8FAFC; }
+.dark .sidebar-top { background-color: #111827; border-right: 1px solid #243044; }
+.dark .ink { color: #F8FAFC; }
+.dark .body { color: #D7DEE8; }
+.dark .secondary { color: #A8B3C4; }
+.dark .tertiary { color: #8E9AAA; }
+.dark .heading { color: #F8FAFC; }
+.dark .card { background-color: #162033; border-color: #243044; }
+.dark .notice { background-color: #162033; }
+.dark entry, .dark combobox button, .dark combobox button.combo { background-color: #162033; color: #F8FAFC; border-color: #334155; }
+.dark entry.search { background-color: #1A2335; }
+.dark button.outline { background-color: #162033; border-color: #334155; color: #F8FAFC; }
+.dark button.quietbtn { color: #F8FAFC; }
+.dark button.quietbtn:hover, .dark button.iconbtn:hover { background-color: rgba(248,250,252,0.08); }
+.dark button.darkbtn { background-color: #61D8D3; color: #08201F; }
+.dark .segmented { background-color: #1A2335; }
+.dark .segmented button:checked { background-color: #243044; color: #F8FAFC; }
+.dark .segmented button:checked label { color: #F8FAFC; }
+.dark menu, .dark .menu, .dark .context-menu, .dark popover, .dark popover.background { background-color: #162033; color: #F8FAFC; border-color: #334155; }
+.dark menu menuitem, .dark .menu menuitem { color: #F8FAFC; }
+.dark menu menuitem:hover, .dark .menu menuitem:hover { background-color: #243044; }
+.dark list row:hover { background-color: #162033; }
+.dark .listrow:hover { background-color: #162033; }
+.dark .dangertext { color: #F87171; }
+.dark .link { color: #61D8D3; }
+.dark .accent { color: #61D8D3; }
+.dark .navrow { color: #D7DEE8; }
+.dark .navrow:selected, .dark .navrow.active { background-color: #1A2A3A; color: #F8FAFC; }
 """
 
 
+_provider = None
+
+
 def install_css() -> None:
-    provider = Gtk.CssProvider()
-    provider.load_from_data(CSS)
-    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    global _provider
+    _provider = Gtk.CssProvider()
+    _provider.load_from_data(CSS)
+    screen = Gdk.Screen.get_default()
+    if screen:
+        Gtk.StyleContext.add_provider_for_screen(screen, _provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
 
 def prefers_dark() -> bool:
@@ -486,8 +528,22 @@ def prefers_dark() -> bool:
                 return True
     except GLib.Error:
         pass
-    theme = Gtk.Settings.get_default().get_property("gtk-theme-name") or ""
+    settings = Gtk.Settings.get_default()
+    theme = (settings.get_property("gtk-theme-name") or "") if settings else ""
     return theme.lower().endswith("-dark")
+
+
+def apply_theme(theme: str = "system") -> None:
+    settings = Gtk.Settings.get_default()
+    dark = prefers_dark() if theme == "system" else theme == "dark"
+    if settings is not None:
+        settings.set_property("gtk-application-prefer-dark-theme", dark)
+    for w in Gtk.Window.list_toplevels():
+        ctx = w.get_style_context()
+        if dark:
+            ctx.add_class("dark")
+        else:
+            ctx.remove_class("dark")
 
 
 def classes(widget, *names):

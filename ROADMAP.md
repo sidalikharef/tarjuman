@@ -1,0 +1,68 @@
+# Tarjuman Roadmap
+
+This roadmap tracks the Fedora/Linux-first fork of Cicada into Tarjuman (ترجمان), an open-source multilingual AI meeting assistant. It favors working, testable increments over broad rewrites.
+
+## Completed foundation
+
+- Phase 0: fork, rebrand baseline, compatibility IDs preserved.
+- Phase 1: Linux GTK app, PipeWire/Pulse capture, STT/translation/notes pipeline, local packaging.
+- Phase 2: provider abstraction (Ling/cloud/local/hybrid), local model plumbing, settings persistence.
+- Phase 3 baseline: recording/export helpers, share/import plumbing, transcript search, vocabulary/fixes, speaker tagging.
+
+## Phase 4A - Language customization (in progress)
+
+- Independent source, translation, interface, and meeting-summary language settings.
+- Automatic language detection plus manual source-language override.
+- Multilingual conversation support with per-meeting language overrides.
+- Priority languages: Arabic, English, French, Italian, Chinese.
+- Algerian Darija exposed as experimental only where provider/runtime support exists.
+- Language changes during active meetings without restarting the session.
+- Provider-specific capability reporting (no false offline/unsupported claims).
+- RTL/bidi-safe rendering for Arabic/Darija in transcript and notes views.
+
+## Phase 4B - Desktop UI redesign (in progress)
+
+- Professional meeting workspace with sidebar navigation.
+- Sections: Overview, Live Meeting, All Meetings, Favorites, Folders, Trash, Settings.
+- Clear New Meeting action and modern dark/light themes.
+- Meeting detail workspace: Transcript, Translation, AI Notes, Participants, Files.
+- Recording controls, elapsed time, microphone/system-audio selection, device refresh.
+- Floating translation overlay preserved.
+- Responsive layouts, keyboard navigation, empty/loading/error states.
+- Remove remaining user-facing Cicada branding while keeping internal compatibility IDs.
+
+## Phase 4C - Meeting management (in progress)
+
+- Persistent meeting CRUD, rename, description, duplicate.
+- Edit original/translated transcripts and AI notes; edit/delete segments.
+- Preserve timestamps and original recognition data when editing.
+- Live autosave and interrupted-session recovery.
+- Favorites, tags, folders, search, trash/restore/permanent delete.
+- Backward-compatible storage migrations; no data loss on crashes/edits.
+
+## Phase 4D - Export and portability (planned)
+
+- Unified export service for PDF, DOCX, Markdown, TXT, JSON, CSV, SRT, VTT, audio.
+- Export snapshots of active meetings without stopping recording.
+- Locale-safe filenames and RTL-aware formatted exports.
+- Document format limits and verify generated files.
+
+## Phase 5 - Intelligence and assistant features (planned)
+
+- Improved multilingual summaries/action items/key points.
+- Meeting Q&A/chat over transcript/notes with citations to segments.
+- Optional mind-map/topic graph and vocabulary packs.
+- Provider capability matrix and graceful fallbacks.
+
+## Phase 6 - Platform and release hardening (planned)
+
+- Flatpak/runtime packaging, broader Fedora/GNOME validation.
+- Accessibility audit, performance profiling, privacy controls.
+- Migration tools from Cicada data, release CI, docs/screenshots.
+
+## Verification standard
+
+- Run `python3 -m unittest discover -s linux/tests` before/after changes.
+- Add unit tests for every new data model/store/export behavior.
+- Smoke-test the GTK app on Fedora/Wayland (or XWayland fallback) and capture screenshots.
+- Do not claim unsupported languages/providers/offline modes as available.

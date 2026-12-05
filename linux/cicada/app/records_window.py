@@ -35,6 +35,8 @@ class RecordsWindow(Gtk.Window):
         self.selected = None
         self.pending_delete = None
         self.query = ""
+        self.nav = "all"
+        self.folder_filter = ""
         self.match_index = 0
         self._terms, self._matches, self._match_set, self._current = [], [], set(), None
         self.mode = "both"
@@ -83,6 +85,30 @@ class RecordsWindow(Gtk.Window):
         self.sidebar = ui.panel(side, "sidebar")
         self.sidebar.set_size_request(260, -1)
         self.sidebar.set_no_show_all(True)
+        nav_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        ui.pad(nav_box, 8, 10, 4, 10)
+        new_btn = ui.button(L("新建会议"), self._new_meeting, "darkbtn")
+        new_btn.set_halign(Gtk.Align.FILL)
+        nav_box.pack_start(new_btn, False, False, 0)
+        self.nav_list = Gtk.ListBox()
+        self.nav_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        ui.classes(self.nav_list, "navlist")
+        for key, label in self._nav_items():
+            row = Gtk.ListBoxRow()
+            row.nav_key = key
+            b = Gtk.Label(label=label, xalign=0)
+            ui.pad(b, 8, 10)
+            ui.classes(b, "navrow")
+            row.add(b)
+            self.nav_list.add(row)
+        def _nav_selected(_lb, row):
+            if row is None or getattr(self, "_filling", False):
+                return
+            self._set_nav(getattr(row, "nav_key", "all"))
+        self.nav_list.connect("row-selected", _nav_selected)
+        nav_box.pack_start(self.nav_list, False, False, 6)
+        side.pack_start(nav_box, False, False, 0)
+
         self.search = Gtk.SearchEntry()
         self.search.set_placeholder_text(L("搜索标题和对话"))
         self.search.connect("search-changed", self._searched)
@@ -391,33 +417,276 @@ class RecordsWindow(Gtk.Window):
         else:
             row.set_header(None)
 
+    def _nav_items(self):
+        items = [("overview", L("概览")), ("live", L("实时会议")), ("all", L("全部会议")), ("favorites", L("收藏")), ("folders", L("文件夹")), ("trash", L("回收站")), ("settings", L("设置"))]
+        return items
+
+    def _set_nav(self, name: str, folder: str = "") -> None:
+        if name == "settings":
+            self.app.show_settings()
+            return
+        if name == "live":
+            self.app.show_notes()
+            return
+        if name.startswith("folder:"):
+            self.nav = "folder"
+            self.folder_filter = name[len("folder:"):]
+        else:
+            self.nav = name
+            self.folder_filter = folder
+        self.fill()
+
+    def _visible_sessions(self):
+        store = self.app.store
+        nav = getattr(self, "nav", "all")
+        q = (self.query or "").strip()
+        if nav == "trash":
+            sessions = store.trashed()
+            if q:
+                sessions = [s for s in sessions if self._session_matches(s, q)]
+            return sessions
+        if nav == "favorites":
+            sessions = store.favorites()
+        elif nav == "folders":
+            sessions = [s for s in store.visible() if s.folder]
+        elif nav == "folder":
+            sessions = store.by_folder(getattr(self, "folder_filter", ""))
+        else:
+            sessions = store.visible()
+        if q:
+            sessions = [s for s in sessions if self._session_matches(s, q)]
+        return [s for s in sessions if s.id != self.pending_delete]
+
+    def _session_matches(self, s, q: str) -> bool:
+        q = q.lower()
+        hay = " ".join([s.title or "", s.description or "", s.folder or "", " ".join(s.tags or [])]).lower()
+        if q in hay:
+            return True
+        for l in s.lines[:300]:
+            if q in (l.src or "").lower() or q in ((l.dst or "").lower()):
+                return True
+        return False
+
+    def _group(self, s) -> str:
+        nav = getattr(self, "nav", "all")
+        if nav == "trash":
+            return L("回收站")
+        if nav == "favorites":
+            return L("收藏")
+        if nav == "folders":
+            return s.folder or L("未分类")
+        if nav == "folder" and self.folder_filter:
+            return self.folder_filter
+        from datetime import datetime
+        now = datetime.now().astimezone()
+        d = s.startedAt.astimezone()
+        if d.date() == now.date():
+            return L("今天")
+        if (now.date() - d.date()).days == 1:
+            return L("昨天")
+        if (now.date() - d.date()).days < 7:
+            return L("本周")
+        return L("更早")
+
+    def _new_meeting(self) -> None:
+        s = self.app.store.create()
+        self.selected = s.id
+        self.nav = "all"
+        self.fill()
+
+    def _meeting_menu(self, s) -> Gtk.Menu:
+        menu = Gtk.Menu()
+        def add(label, cb, sensitive=True):
+            item = Gtk.MenuItem(label=label)
+            item.set_sensitive(sensitive)
+            item.connect("activate", lambda *_: cb())
+            menu.append(item)
+            return item
+
+        if s.deletedAt is None:
+            add(L("重命名…"), lambda: self._rename_meeting(s))
+            add(L("复制"), lambda: self._duplicate_meeting(s))
+            add(L("收藏") if not s.favorite else L("取消收藏"), lambda: (self.app.store.toggle_favorite(s.id), self.fill()))
+            add(L("移动到文件夹…"), lambda: self._move_to_folder(s))
+            add(L("导出…"), lambda: self._export_meeting(s))
+            menu.append(Gtk.SeparatorMenuItem())
+            add(L("移到回收站"), lambda: (self.app.store.trash(s.id), self.fill()))
+        else:
+            add(L("恢复"), lambda: (self.app.store.untrash(s.id), self.fill()))
+            add(L("永久删除"), lambda: (self.app.store.purge(s.id), self.fill()))
+        menu.show_all()
+        return menu
+
+    def _rename_meeting(self, s) -> None:
+        dlg = Gtk.Dialog(title=L("重命名"), transient_for=self, flags=0)
+        dlg.add_button(L("取消"), Gtk.ResponseType.CANCEL)
+        dlg.add_button(L("保存"), Gtk.ResponseType.OK)
+        box = dlg.get_content_area()
+        ui.pad(box, 12, 16, 12, 16)
+        entry = Gtk.Entry()
+        entry.set_text(session_store.display_title(s))
+        entry.set_activates_default(True)
+        box.pack_start(entry, False, False, 0)
+        dlg.set_default_response(Gtk.ResponseType.OK)
+        box.show_all()
+        if dlg.run() == Gtk.ResponseType.OK:
+            self.app.store.rename(s.id, entry.get_text())
+            self.fill()
+        dlg.destroy()
+
+    def _move_to_folder(self, s) -> None:
+        dlg = Gtk.Dialog(title=L("移动到文件夹"), transient_for=self, flags=0)
+        dlg.add_button(L("取消"), Gtk.ResponseType.CANCEL)
+        dlg.add_button(L("保存"), Gtk.ResponseType.OK)
+        box = dlg.get_content_area()
+        ui.pad(box, 12, 16, 12, 16)
+        entry = Gtk.Entry()
+        entry.set_text(s.folder or "")
+        entry.set_placeholder_text(L("文件夹名称"))
+        entry.set_activates_default(True)
+        box.pack_start(entry, False, False, 0)
+        dlg.set_default_response(Gtk.ResponseType.OK)
+        box.show_all()
+        if dlg.run() == Gtk.ResponseType.OK:
+            self.app.store.set_folder(s.id, entry.get_text())
+            self.fill()
+        dlg.destroy()
+
+    def _edit_description(self, s) -> None:
+        dlg = Gtk.Dialog(title=L("编辑描述"), transient_for=self, flags=0)
+        dlg.add_button(L("取消"), Gtk.ResponseType.CANCEL)
+        dlg.add_button(L("保存"), Gtk.ResponseType.OK)
+        box = dlg.get_content_area()
+        ui.pad(box, 12, 16, 12, 16)
+        buf = Gtk.TextBuffer()
+        buf.set_text(s.description or "")
+        view = Gtk.TextView(buffer=buf)
+        view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        view.set_size_request(420, 120)
+        sw = Gtk.ScrolledWindow()
+        sw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        sw.add(view)
+        box.pack_start(sw, True, True, 0)
+        dlg.set_default_response(Gtk.ResponseType.OK)
+        box.show_all()
+        if dlg.run() == Gtk.ResponseType.OK:
+            start, end = buf.get_bounds()
+            self.app.store.set_description(s.id, buf.get_text(start, end, True))
+            self.fill()
+        dlg.destroy()
+
+    def _edit_tags(self, s) -> None:
+        dlg = Gtk.Dialog(title=L("标签"), transient_for=self, flags=0)
+        dlg.add_button(L("取消"), Gtk.ResponseType.CANCEL)
+        dlg.add_button(L("保存"), Gtk.ResponseType.OK)
+        box = dlg.get_content_area()
+        ui.pad(box, 12, 16, 12, 16)
+        entry = Gtk.Entry()
+        entry.set_text(", ".join(s.tags or []))
+        entry.set_placeholder_text(L("用逗号分隔标签"))
+        entry.set_activates_default(True)
+        box.pack_start(entry, False, False, 0)
+        dlg.set_default_response(Gtk.ResponseType.OK)
+        box.show_all()
+        if dlg.run() == Gtk.ResponseType.OK:
+            tags = [t.strip() for t in entry.get_text().split(",")]
+            self.app.store.set_tags(s.id, tags)
+            self.fill()
+        dlg.destroy()
+
+    def _edit_notes_summary(self, s) -> None:
+        dlg = Gtk.Dialog(title=L("编辑纪要摘要"), transient_for=self, flags=0)
+        dlg.add_button(L("取消"), Gtk.ResponseType.CANCEL)
+        dlg.add_button(L("保存"), Gtk.ResponseType.OK)
+        box = dlg.get_content_area()
+        ui.pad(box, 12, 16, 12, 16)
+        buf = Gtk.TextBuffer()
+        buf.set_text((s.notes.summary if s.notes else "") or "")
+        view = Gtk.TextView(buffer=buf)
+        view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        view.set_size_request(520, 180)
+        sw = Gtk.ScrolledWindow()
+        sw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        sw.add(view)
+        box.pack_start(sw, True, True, 0)
+        dlg.set_default_response(Gtk.ResponseType.OK)
+        box.show_all()
+        if dlg.run() == Gtk.ResponseType.OK:
+            start, end = buf.get_bounds()
+            self.app.store.update_notes(s.id, summary=buf.get_text(start, end, True))
+            self.fill()
+        dlg.destroy()
+
+    def _duplicate_meeting(self, s) -> None:
+        copy = self.app.store.duplicate(s.id)
+        if copy:
+            self.selected = copy.id
+            self.fill()
+
+    def _export_meeting(self, s) -> None:
+        from ..core import export_service
+        dlg = Gtk.Dialog(title=L("导出"), transient_for=self, flags=0)
+        dlg.add_button(L("取消"), Gtk.ResponseType.CANCEL)
+        dlg.add_button(L("导出"), Gtk.ResponseType.OK)
+        box = dlg.get_content_area()
+        ui.pad(box, 12, 16, 12, 16)
+        combo = Gtk.ComboBoxText()
+        for fmt in export_service.FORMATS:
+            combo.append(fmt, fmt.upper())
+        combo.set_active_id("markdown")
+        box.pack_start(combo, False, False, 0)
+        dlg.set_default_response(Gtk.ResponseType.OK)
+        box.show_all()
+        if dlg.run() == Gtk.ResponseType.OK:
+            fmt = combo.get_active_id() or "markdown"
+            chooser = Gtk.FileChooserNative.new(L("导出"), self, Gtk.FileChooserAction.SAVE, L("保存"), L("取消"))
+            chooser.set_current_name(export_service.default_filename(s, fmt))
+            if chooser.run() == Gtk.ResponseType.ACCEPT:
+                try:
+                    export_service.export_session(s, self.app.store, fmt, chooser.get_filename())
+                except Exception as e:
+                    self.toasts.show(str(e))
+            chooser.destroy()
+        dlg.destroy()
+
     def fill(self) -> None:
         self._fill_listen_box()
         listen = self.app.listen
+        store = self.app.store
         sessions = self._visible_sessions()
-        everything = [s for s in self.app.store.all() if s.id != self.pending_delete]
+        everything = [s for s in store.all(include_deleted=True) if s.id != self.pending_delete]
         self._filling = True
+        if hasattr(self, "nav_list") and self.nav_list.get_selected_row() is None:
+            for row in self.nav_list.get_children():
+                if getattr(row, "nav_key", None) == "all":
+                    self.nav_list.select_row(row)
+                    break
         for row in self.list.get_children():
             self.list.remove(row)
         for s in sessions:
             live = listen.listening and listen.session_id == s.id
             when = s.startedAt.astimezone()
-            start = "%02d:%02d" % (when.hour, when.minute) if self._group(s) != L("更早") else session_store._local_date(s.startedAt, L("M月d日"))
+            group = self._group(s)
+            start = "%02d:%02d" % (when.hour, when.minute) if group != L("更早") else session_store._local_date(s.startedAt, L("M月d日"))
             meta = (L("正在听") + " · " + start) if live else start + " · " + clock(s.duration)
             title_row = ui.hbox(8)
             if live:
                 title_row.pack_start(ui.breathing_dot(small=True), False, False, 0)
-            title_row.pack_start(ui.text(session_store.display_title(s), 13, "ink", wrap=False), True, True, 0)
+            label = session_store.display_title(s)
+            if s.favorite and getattr(self, "nav", "all") != "favorites":
+                label = "★ " + label
+            title_row.pack_start(ui.text(label, 13, "ink", wrap=False), True, True, 0)
             box = ui.vbox(1, title_row, ui.text(meta, 11, "accent" if live else "tertiary", wrap=False))
             ui.pad(box, 7, 10)
             row = Gtk.ListBoxRow()
             row.add(box)
             row.session_id = s.id
-            row.group = self._group(s)
+            row.group = group
+            row.connect("button-press-event", self._row_button_press)
             self.list.add(row)
         self.list.show_all()
-        self.sidebar.set_visible(bool(everything))
-        self.bar_side.set_visible(bool(everything))
+        self.sidebar.set_visible(bool(everything) or True)
+        self.bar_side.set_visible(bool(everything) or True)
         self.bar_side.get_child().show_all()
         if not sessions:
             self.selected = None if not everything else self.selected
@@ -427,7 +696,17 @@ class RecordsWindow(Gtk.Window):
             if row.session_id == self.selected:
                 self.list.select_row(row)
         self._filling = False
-        self.show_detail(empty=not everything, no_match=bool(everything) and not sessions)
+        self.show_detail(empty=not store.visible(), no_match=bool(store.visible()) and not sessions)
+
+    def _row_button_press(self, row, event):
+        if event.button == 3:
+            s = self.app.store.get(row.session_id)
+            if s:
+                self.list.select_row(row)
+                menu = self._meeting_menu(s)
+                menu.popup_at_pointer(event)
+            return True
+        return False
 
     def _searched(self, entry) -> None:
         if entry.get_text() == self.query:
@@ -1162,21 +1441,36 @@ class RecordsWindow(Gtk.Window):
 
         def current():
             return self.app.store.get(sid)
-        items = []
-        for label, action in ((L("重命名…"), lambda: current() and self.rename(current())),
-                              (L("恢复自动标题"), lambda: self.app.store.rename(sid, "")),
-                              (L("删除"), lambda: current() and self.delete(current()))):
+
+        spec = [
+            ("rename", L("重命名…"), lambda: current() and self._rename_meeting(current())),
+            ("desc", L("编辑描述…"), lambda: current() and self._edit_description(current())),
+            ("notes", L("编辑纪要摘要…"), lambda: current() and self._edit_notes_summary(current())),
+            ("dup", L("复制"), lambda: current() and self._duplicate_meeting(current())),
+            ("fav", L("收藏"), lambda: current() and (self.app.store.toggle_favorite(sid), self.fill())),
+            ("folder", L("移动到文件夹…"), lambda: current() and self._move_to_folder(current())),
+            ("tags", L("标签…"), lambda: current() and self._edit_tags(current())),
+            ("export", L("导出…"), lambda: current() and self._export_meeting(current())),
+            (None, None, None),
+            ("trash", L("移到回收站"), lambda: current() and (self.app.store.trash(sid), self.fill())),
+        ]
+        items = {}
+        for key, label, action in spec:
+            if key is None:
+                menu.append(Gtk.SeparatorMenuItem())
+                continue
             item = Gtk.MenuItem(label=label)
             item.connect("activate", lambda _i, a=action: a())
             menu.append(item)
-            items.append(item)
+            items[key] = item
         menu.show_all()
 
         def update(*_):
             cur = current()
-            renamed = cur is not None and (cur.renamed if cur.renamed is not None else not cur.title.startswith("会议 "))
-            items[1].set_visible(bool(renamed and cur.notes is not None and cur.notes.title))
-            items[2].set_sensitive(sid != self.app.store.live)
+            if cur is None:
+                return False
+            items["fav"].set_label(L("取消收藏") if cur.favorite else L("收藏"))
+            items["trash"].set_sensitive(sid != self.app.store.live)
             return False
         update()
         b = Gtk.MenuButton()
@@ -1624,9 +1918,14 @@ class RecordsWindow(Gtk.Window):
         box = ui.vbox(8)
         entry = Gtk.Entry()
         entry.set_text(self._edit_start)
-        entry.set_placeholder_text(L("改这句"))
+        entry.set_placeholder_text(L("原文"))
         ui.classes(entry, "fixedit")
         box.pack_start(entry, False, False, 0)
+        dst_entry = Gtk.Entry()
+        dst_entry.set_text(l.dst or "")
+        dst_entry.set_placeholder_text(L("译文（可选）"))
+        ui.classes(dst_entry, "fixedit")
+        box.pack_start(dst_entry, False, False, 0)
         options = ui.vbox(6)
         box.pack_start(options, False, False, 0)
         state = {"everywhere": True, "keep": True}
@@ -1636,14 +1935,28 @@ class RecordsWindow(Gtk.Window):
             self._rebuild_row(l.id)
 
         def apply():
-            same = fx.same_heard(l.id, sid, entry.get_text())
+            new_src = entry.get_text().strip()
+            new_dst = dst_entry.get_text().strip()
+            if not new_src:
+                return
+            # preserve timestamps/original metadata; update visible transcript text
+            same = fx.same_heard(l.id, sid, new_src)
             if same is None:
-                close()
+                # only translation changed or text equal
+                self.app.store.update_line(sid, l.id, src=new_src, dst=(new_dst or None))
+                self._editing = None
+                self._rebuild_row(l.id)
                 return
             every = state["everywhere"] if same[1] > 1 else True
             self._editing = None
-            fx.edit(l.id, sid, entry.get_text(), everywhere=every, remember=state["keep"] and every)
+            fx.edit(l.id, sid, new_src, everywhere=every, remember=state["keep"] and every)
+            self.app.store.update_line(sid, l.id, dst=(new_dst or None))
             self._rebuild_row(l.id)
+
+        def delete_line():
+            self._editing = None
+            self.app.store.delete_line(sid, l.id)
+            self.show_detail()
 
         def update(*_):
             ui.clear(options)
@@ -1671,7 +1984,6 @@ class RecordsWindow(Gtk.Window):
                     options.pack_start(keep, False, False, 0)
             options.show_all()
         entry.connect("changed", update)
-        entry.connect("activate", lambda *_: apply())
 
         def key(_w, event):
             if event.keyval == Gdk.KEY_Escape:
@@ -1679,10 +1991,14 @@ class RecordsWindow(Gtk.Window):
                 return True
             return False
         entry.connect("key-press-event", key)
+        dst_entry.connect("key-press-event", key)
         update()
         foot = ui.hbox(8)
-        foot.pack_start(ui.text(L("回车 改成 · esc 取消"), 11, "tertiary", wrap=False), True, True, 0)
-        foot.pack_end(ui.soft_button(L("改成"), apply, dark=True), False, False, 0)
+        del_btn = ui.soft_button(L("删除"), delete_line)
+        ui.classes(del_btn, "dangertext")
+        foot.pack_start(del_btn, False, False, 0)
+        foot.pack_start(ui.text(L("Esc 取消"), 11, "tertiary", wrap=False), True, True, 0)
+        foot.pack_end(ui.soft_button(L("保存"), apply, dark=True), False, False, 0)
         foot.pack_end(ui.soft_button(L("取消"), close), False, False, 0)
         box.pack_start(foot, False, False, 0)
         def focus():
@@ -1792,20 +2108,38 @@ class RecordsWindow(Gtk.Window):
             share_dialog.open_for(self.app, s, self)
 
     def export(self, s) -> None:
-        dialog = Gtk.FileChooserDialog(title=L("导出"), transient_for=self, action=Gtk.FileChooserAction.SAVE)
-        dialog.add_buttons(L("取消"), Gtk.ResponseType.CANCEL, L("保存"), Gtk.ResponseType.ACCEPT)
-        dialog.set_do_overwrite_confirmation(True)
-        dialog.set_current_name(session_store.display_title(s).replace("/", "-") + ".md")
-        docs = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOCUMENTS) or os.path.expanduser("~")
-        dialog.set_current_folder(docs)
-        path = dialog.get_filename() if dialog.run() == Gtk.ResponseType.ACCEPT else None
+        from ..core import export_service
+        dialog = Gtk.Dialog(title=L("导出"), transient_for=self, flags=0)
+        dialog.add_button(L("取消"), Gtk.ResponseType.CANCEL)
+        dialog.add_button(L("导出"), Gtk.ResponseType.OK)
+        box = dialog.get_content_area()
+        ui.pad(box, 12, 16, 12, 16)
+        combo = Gtk.ComboBoxText()
+        for fmt in export_service.FORMATS:
+            combo.append(fmt, fmt.upper())
+        combo.set_active_id("markdown")
+        box.pack_start(Gtk.Label(label=L("格式"), xalign=0), False, False, 0)
+        box.pack_start(combo, False, False, 6)
+        dialog.set_default_response(Gtk.ResponseType.OK)
+        box.show_all()
+        if dialog.run() != Gtk.ResponseType.OK:
+            dialog.destroy()
+            return
+        fmt = combo.get_active_id() or "markdown"
         dialog.destroy()
+        chooser = Gtk.FileChooserDialog(title=L("导出"), transient_for=self, action=Gtk.FileChooserAction.SAVE)
+        chooser.add_buttons(L("取消"), Gtk.ResponseType.CANCEL, L("保存"), Gtk.ResponseType.ACCEPT)
+        chooser.set_do_overwrite_confirmation(True)
+        chooser.set_current_name(export_service.default_filename(s, fmt))
+        docs = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOCUMENTS) or os.path.expanduser("~")
+        chooser.set_current_folder(docs)
+        path = chooser.get_filename() if chooser.run() == Gtk.ResponseType.ACCEPT else None
+        chooser.destroy()
         if not path:
             return
         try:
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(session_store.markdown(s, voices=self.app.settings.speakerVoices))
-        except OSError:
+            export_service.export_session(s, self.app.store, fmt, path, voices=self.app.settings.speakerVoices)
+        except Exception:
             self.toasts.show(L("保存失败"))
             return
         self.toasts.show(LF("已导出“%@”", os.path.basename(path)), L("在文件夹中显示"), lambda: show_in_folder(path))

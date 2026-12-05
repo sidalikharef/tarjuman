@@ -11,7 +11,9 @@ DEFAULT_MODEL = "Ling-3.1-flash"
 class AppSettings:
     FIELDS = {
         "target": "system",
+        "sourceLanguage": "auto",
         "notesLanguage": "mine",
+        "summaryLanguage": "default",
         "model": DEFAULT_MODEL,
         "aiProvider": "ling",
         "aiMode": "cloud",
@@ -38,6 +40,7 @@ class AppSettings:
         "trayHintShown": False,
         "showInDock": True,
         "uiLanguage": "system",
+        "theme": "system",
         "recordAudio": True,
         "exportOn": False,
         "exportFolder": "",
@@ -67,6 +70,15 @@ class AppSettings:
     def target_code(self) -> str:
         return my_language(system_languages()) if self.target == "system" else self.target
 
+    @property
+    def source_code(self) -> str:
+        # "auto" means detect from audio; explicit code pins recognition/translation source.
+        return "" if self.sourceLanguage in ("", "auto", "system") else self.sourceLanguage
+
+    @property
+    def source_is_auto(self) -> bool:
+        return self.sourceLanguage in ("", "auto", "system")
+
     def resolved_target(self, source: str | None) -> str:
         return follow_system_target(source, system_languages()) if self.target == "system" else self.target
 
@@ -75,7 +87,17 @@ class AppSettings:
         return config_from(self)
 
     def notes_code(self, choice: str | None = None, meeting: str | None = None) -> str:
-        return meeting if (choice or self.notesLanguage) == "source" and meeting else self.target_code
+        choice = choice or getattr(self, "summaryLanguage", "default") or self.notesLanguage
+        if choice in ("default", "mine"):
+            return self.target_code
+        if choice == "source":
+            return meeting or self.target_code
+        if choice == "ui":
+            return self.ui_code
+        return choice
+
+    def summary_code(self, choice: str | None = None, meeting: str | None = None) -> str:
+        return self.notes_code(choice, meeting)
 
     @property
     def google_off(self) -> bool:
@@ -92,6 +114,10 @@ class AppSettings:
     @property
     def ui_code(self) -> str:
         return system_language() if self.uiLanguage == "system" else self.uiLanguage
+
+    @property
+    def interface_code(self) -> str:
+        return self.ui_code
 
     def to_json(self) -> dict:
         return {k: getattr(self, k) for k in self.FIELDS}
@@ -112,8 +138,16 @@ class AppSettings:
                     o = jsonfmt.parse_object(f.read())
                 if o is not None:
                     kw = {k: o[k] for k, d in AppSettings.FIELDS.items() if k in o and type(o[k]) is type(d)}
-                    if kw.get("notesLanguage") not in (None, "mine", "source"):
+                    _known_langs = {"mine","source","default","ui","ar","ar-DZ","en","fr","it","zh","zh-Hans","zh-Hant","ja","ko","es","de","pt","ru","tr"}
+                    if kw.get("notesLanguage") not in _known_langs:
                         kw["notesLanguage"] = "mine"
+                    if kw.get("summaryLanguage") not in _known_langs and "summaryLanguage" in kw:
+                        kw["summaryLanguage"] = "default"
+                    # migrate: summaryLanguage follows notesLanguage when missing
+                    if "summaryLanguage" not in kw:
+                        kw["summaryLanguage"] = {"mine": "default", "source": "source"}.get(kw.get("notesLanguage", "mine"), kw.get("notesLanguage", "default"))
+                    if "sourceLanguage" in kw and kw.get("sourceLanguage") not in (None, "auto", "system") and kw.get("sourceLanguage") not in _known_langs:
+                        kw["sourceLanguage"] = "auto"
                     kw.pop("listenSource", None)
                     return AppSettings(**kw)
         except OSError as e:

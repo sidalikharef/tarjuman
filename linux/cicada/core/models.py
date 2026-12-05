@@ -259,6 +259,7 @@ class MeetingNotes:
 class Session:
     id: str = ""
     title: str = ""
+    description: str = ""
     startedAt: datetime = field(default_factory=now)
     endedAt: datetime | None = None
     lines: list = field(default_factory=list)
@@ -271,10 +272,18 @@ class Session:
     sourcePath: str | None = None
     importing: bool | None = None
     room: bool | None = None
+    favorite: bool = False
+    deletedAt: datetime | None = None
+    folder: str = ""
+    tags: list = field(default_factory=list)
+    sourceLanguage: str = ""
+    targetLanguage: str = ""
+    summaryLanguage: str = ""
     extra: dict = field(default_factory=dict)
 
-    KEYS = ("id", "title", "startedAt", "endedAt", "lines", "hasAudio", "notes", "renamed", "voiceNames",
-            "voiceGuesses", "sourceFile", "sourcePath", "importing", "room")
+    KEYS = ("id", "title", "description", "startedAt", "endedAt", "lines", "hasAudio", "notes", "renamed", "voiceNames",
+            "voiceGuesses", "sourceFile", "sourcePath", "importing", "room", "favorite", "deletedAt", "folder", "tags",
+            "sourceLanguage", "targetLanguage", "summaryLanguage")
 
     @property
     def duration(self) -> float:
@@ -282,20 +291,45 @@ class Session:
             return (self.endedAt - self.startedAt).total_seconds()
         return self.lines[-1].t if self.lines else 0.0
 
+    @property
+    def deleted(self) -> bool:
+        return self.deletedAt is not None
+
     def to_json(self) -> dict:
-        return {**self.extra, "id": self.id, "title": self.title, "startedAt": iso_write(self.startedAt),
-                "endedAt": iso_write(self.endedAt) if self.endedAt else None, "lines": [l.to_json() for l in self.lines],
-                "hasAudio": self.hasAudio, "notes": self.notes.to_json() if self.notes else None, "renamed": self.renamed,
-                "voiceNames": self.voiceNames,
-                "voiceGuesses": {k: v.to_json() for k, v in self.voiceGuesses.items()} if self.voiceGuesses is not None else None,
-                "sourceFile": self.sourceFile, "sourcePath": self.sourcePath, "importing": self.importing,
-                "room": self.room}
+        d = {**self.extra, "id": self.id, "title": self.title,
+             "startedAt": iso_write(self.startedAt), "endedAt": iso_write(self.endedAt) if self.endedAt else None,
+             "lines": [l.to_json() for l in self.lines], "hasAudio": self.hasAudio,
+             "notes": self.notes.to_json() if self.notes else None, "renamed": self.renamed,
+             "voiceNames": self.voiceNames,
+             "voiceGuesses": {k: v.to_json() for k, v in self.voiceGuesses.items()} if self.voiceGuesses is not None else None,
+             "sourceFile": self.sourceFile, "sourcePath": self.sourcePath, "importing": self.importing,
+             "room": self.room}
+        # New fields: only emit when set to preserve byte-for-byte round trip of legacy records.
+        if self.description:
+            d["description"] = self.description
+        if self.favorite:
+            d["favorite"] = True
+        if self.deletedAt is not None:
+            d["deletedAt"] = iso_write(self.deletedAt)
+        if self.folder:
+            d["folder"] = self.folder
+        if self.tags:
+            d["tags"] = list(self.tags)
+        if self.sourceLanguage:
+            d["sourceLanguage"] = self.sourceLanguage
+        if self.targetLanguage:
+            d["targetLanguage"] = self.targetLanguage
+        if self.summaryLanguage:
+            d["summaryLanguage"] = self.summaryLanguage
+        return d
 
     @staticmethod
     def from_json(o: dict) -> "Session":
         vn = obj(o.get("voiceNames"))
         vg = obj(o.get("voiceGuesses"))
+        tags = [x for x in arr(o.get("tags")) if isinstance(x, str) and x.strip()]
         return Session(id=string(o.get("id")) or "", title=string(o.get("title")) or "",
+                       description=string(o.get("description")) or "",
                        startedAt=iso_read(string(o.get("startedAt"))) or datetime.fromtimestamp(0, timezone.utc),
                        endedAt=iso_read(string(o.get("endedAt"))),
                        lines=[TranscriptLine.from_json(l) for l in arr(o.get("lines")) if isinstance(l, dict)],
@@ -306,6 +340,13 @@ class Session:
                        voiceGuesses={k: VoiceGuess.from_json(obj(v) or {}) for k, v in vg.items()} if vg is not None else None,
                        sourceFile=string(o.get("sourceFile")), sourcePath=string(o.get("sourcePath")),
                        importing=boolean(o.get("importing")), room=boolean(o.get("room")),
+                       favorite=boolean(o.get("favorite")) or False,
+                       deletedAt=iso_read(string(o.get("deletedAt"))),
+                       folder=string(o.get("folder")) or "",
+                       tags=tags,
+                       sourceLanguage=string(o.get("sourceLanguage")) or "",
+                       targetLanguage=string(o.get("targetLanguage")) or "",
+                       summaryLanguage=string(o.get("summaryLanguage")) or "",
                        extra={k: v for k, v in o.items() if k not in Session.KEYS})
 
     @staticmethod

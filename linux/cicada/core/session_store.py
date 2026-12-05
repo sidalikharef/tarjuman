@@ -21,6 +21,7 @@ class SessionStore:
         self._save_listeners = []
         self.live: str | None = None
         self._load()
+        self.recover_interrupted()
 
     def on_change(self, listener) -> None:
         self._listeners.append(listener)
@@ -76,9 +77,15 @@ class SessionStore:
             except (OSError, ValueError) as e:
                 Log.d("store: skipped %s: %s" % (name, type(e).__name__))
 
-    def all(self) -> list:
+    def all(self, include_deleted: bool = False) -> list:
         with self._gate:
-            return sorted(self._sessions.values(), key=lambda s: s.startedAt, reverse=True)
+            items = list(self._sessions.values())
+        if not include_deleted:
+            items = [s for s in items if s.deletedAt is None]
+        return sorted(items, key=lambda s: s.startedAt, reverse=True)
+
+    def all_including_deleted(self) -> list:
+        return self.all(include_deleted=True)
 
     def get(self, sid: str) -> Session | None:
         with self._gate:
@@ -261,6 +268,7 @@ class SessionStore:
             self._fire(sid)
 
     def delete(self, sid: str) -> None:
+        # Permanent delete. Use trash() for recoverable removal.
         with self._gate:
             if sid == self.live:
                 Log.d("store: not deleting the live meeting %s" % sid)
@@ -269,6 +277,219 @@ class SessionStore:
             self._dirty.discard(sid)
         shutil.rmtree(self._folder(sid), ignore_errors=True)
         self._fire(sid)
+
+    def purge(self, sid: str) -> None:
+        self.delete(sid)
+
+    def trash(self, sid: str) -> None:
+        with self._gate:
+            s = self._sessions.get(sid)
+            if s is None or s.deletedAt is not None:
+                return
+        self._mutate(sid, lambda s: setattr(s, "deletedAt", now()))
+        self.flush()
+
+    def untrash(self, sid: str) -> None:
+        with self._gate:
+            s = self._sessions.get(sid)
+            if s is None or s.deletedAt is None:
+                return
+        self._mutate(sid, lambda s: setattr(s, "deletedAt", None))
+        self.flush()
+
+    def restore_from_trash(self, sid: str) -> None:
+        self.untrash(sid)
+
+    def toggle_favorite(self, sid: str) -> None:
+        with self._gate:
+            s = self._sessions.get(sid)
+            if s is None:
+                return
+            val = not s.favorite
+        self._mutate(sid, lambda s: setattr(s, "favorite", val))
+        self.flush()
+
+    def set_folder(self, sid: str, folder: str) -> None:
+        folder = (folder or "").strip()
+        self._mutate(sid, lambda s: setattr(s, "folder", folder))
+        self.flush()
+
+    def set_tags(self, sid: str, tags: list[str]) -> None:
+        clean = []
+        seen = set()
+        for t in tags or []:
+            t = (t or "").strip()
+            k = t.lower()
+            if t and k not in seen:
+                seen.add(k)
+                clean.append(t)
+        self._mutate(sid, lambda s: setattr(s, "tags", clean))
+        self.flush()
+
+    def set_description(self, sid: str, description: str) -> None:
+        self._mutate(sid, lambda s: setattr(s, "description", (description or "").strip()))
+        self.flush()
+
+    def set_languages(self, sid: str, source: str | None = None, target: str | None = None, summary: str | None = None) -> None:
+        def change(s):
+            if source is not None:
+                s.sourceLanguage = source
+            if target is not None:
+                s.targetLanguage = target
+            if summary is not None:
+                s.summaryLanguage = summary
+        self._mutate(sid, change)
+        self.flush()
+
+    def update_line(self, sid: str, line_id: str, *, src: str | None = None, dst: str | None = ..., speaker: str | None = None) -> None:
+        def change(s):
+            for l in s.lines:
+                if l.id != line_id:
+                    continue
+                if src is not None:
+                    l.src = src
+                if dst is not ...:
+                    l.dst = dst
+                if speaker is not None:
+                    l.speaker = speaker
+                return
+        self._mutate(sid, change)
+        self.flush()
+
+    def delete_line(self, sid: str, line_id: str) -> None:
+        def change(s):
+            s.lines = [l for l in s.lines if l.id != line_id]
+        self._mutate(sid, change)
+        self.flush()
+
+    def update_notes(self, sid: str, *, title: str | None = None, summary: str | None = None) -> None:
+        def change(s):
+            if s.notes is None:
+                from .models import MeetingNotes
+                s.notes = MeetingNotes()
+            if title is not None:
+                s.notes.title = title
+            if summary is not None:
+                s.notes.summary = summary
+            s.notes.updatedAt = now()
+        self._mutate(sid, change)
+        self.flush()
+
+    def duplicate(self, sid: str) -> Session | None:
+        with self._gate:
+            s = self._sessions.get(sid)
+            if s is None:
+                return None
+            data = Session.read(s.write())
+        if data is None:
+            return None
+        at = now()
+        local = at.astimezone()
+        base = local.strftime("%Y%m%d-%H%M%S")
+        new_id = base
+        n = 1
+        with self._gate:
+            while new_id in self._sessions or os.path.exists(self._folder(new_id)):
+                n += 1
+                new_id = "%s-%d" % (base, n)
+        data.id = new_id
+        data.startedAt = at
+        data.endedAt = at if data.endedAt else None
+        data.title = (data.title or default_title(at)) + " (copy)"
+        data.renamed = True
+        data.deletedAt = None
+        data.favorite = False
+        data.importing = None
+        # keep content, clear live-only state
+        data.hasAudio = False
+        with self._gate:
+            self._sessions[new_id] = data
+        self._mark_dirty(new_id)
+        self.flush()
+        self._fire(new_id)
+        return data
+
+    def create(self, title: str = "", description: str = "") -> Session:
+        at = now()
+        local = at.astimezone()
+        sid = local.strftime("%Y%m%d-%H%M%S")
+        with self._gate:
+            n = 1
+            base = sid
+            while sid in self._sessions or os.path.exists(self._folder(sid)):
+                n += 1
+                sid = "%s-%d" % (base, n)
+        s = Session(id=sid, title=(title.strip() or default_title(at)), description=(description or "").strip(),
+                    startedAt=at, renamed=bool(title.strip()))
+        with self._gate:
+            self._sessions[sid] = s
+        self._mark_dirty(sid)
+        self.flush()
+        self._fire(sid)
+        return s
+
+    def recover_interrupted(self) -> list[str]:
+        # Sessions with content/audio but no endedAt and not live are interrupted leftovers.
+        changed = []
+        with self._gate:
+            items = list(self._sessions.values())
+        for s in items:
+            if s.id == self.live or s.endedAt is not None:
+                continue
+            has_audio = os.path.isfile(self.audio_path(s.id)) or os.path.isfile(aac.partial(self.audio_path(s.id)))
+            if s.lines or has_audio or s.notes:
+                def fix(sess, has_audio=has_audio):
+                    sess.endedAt = sess.endedAt or now()
+                    sess.hasAudio = sess.hasAudio or has_audio
+                    sess.importing = None
+                self._mutate(s.id, fix)
+                changed.append(s.id)
+        if changed:
+            self.flush()
+        return changed
+
+    def visible(self) -> list:
+        with self._gate:
+            return sorted([s for s in self._sessions.values() if s.deletedAt is None], key=lambda s: s.startedAt, reverse=True)
+
+    def trashed(self) -> list:
+        with self._gate:
+            return sorted([s for s in self._sessions.values() if s.deletedAt is not None], key=lambda s: s.deletedAt or s.startedAt, reverse=True)
+
+    def favorites(self) -> list:
+        with self._gate:
+            return sorted([s for s in self._sessions.values() if s.favorite and s.deletedAt is None], key=lambda s: s.startedAt, reverse=True)
+
+    def folders(self) -> list[str]:
+        with self._gate:
+            names = {s.folder.strip() for s in self._sessions.values() if s.folder and s.deletedAt is None}
+        return sorted(names, key=str.lower)
+
+    def by_folder(self, folder: str) -> list:
+        folder = (folder or "").strip()
+        with self._gate:
+            return sorted([s for s in self._sessions.values() if s.folder == folder and s.deletedAt is None], key=lambda s: s.startedAt, reverse=True)
+
+    def search(self, query: str, include_deleted: bool = False) -> list:
+        q = (query or "").strip().lower()
+        if not q:
+            return self.all() if include_deleted else self.visible()
+        out = []
+        with self._gate:
+            items = list(self._sessions.values())
+        for s in items:
+            if (not include_deleted) and s.deletedAt is not None:
+                continue
+            hay = " ".join([
+                s.title or "", s.description or "", s.folder or "", " ".join(s.tags or []),
+                " ".join(l.src for l in s.lines[:200]),
+                " ".join((l.dst or "") for l in s.lines[:200]),
+                (s.notes.summary if s.notes else "") or "",
+            ]).lower()
+            if q in hay:
+                out.append(s)
+        out.sort(key=lambda s: s.startedAt, reverse=True)
+        return out
 
     def import_session(self, s: Session) -> None:
         with self._gate:

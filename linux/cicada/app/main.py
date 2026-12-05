@@ -220,6 +220,7 @@ class Controller:
 
     def launch(self, speak: bool = False, background: bool = False) -> None:
         ui.install_css()
+        ui.apply_theme(getattr(self.settings, "theme", "system"))
         lang = strings.language
         ui.DEFAULT_LANG = ui.pango_lang({"zh-Hans": "zh-CN"}.get(lang, lang)) if lang != "en" else ui.pango_lang(self.settings.target_code)
         backend = type(Gdk.Display.get_default()).__name__

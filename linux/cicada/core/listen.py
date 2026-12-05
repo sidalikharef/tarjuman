@@ -425,7 +425,7 @@ class ListenEngine:
                 seg.voiceprint = self._voice_pool.submit(embed)
         with self._gate:
             lane.segments[seg.index] = seg
-            lang = lane.hint
+            lang = self.settings.source_code or lane.hint
         seg.asked = self.settings.resolved_target(lang)
         self._changed()
 

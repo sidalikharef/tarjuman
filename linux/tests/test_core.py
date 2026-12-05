@@ -604,9 +604,13 @@ class Notes(Base):
         engine.listening = False
 
     def test_old_notes_language_settings_become_mine(self):
+        # Legacy unknown values fall back to mine; explicit language codes are preserved.
+        with open(Paths.settings(), "w", encoding="utf-8") as f:
+            f.write('{"notesLanguage" : "bogus"}')
+        self.assertEqual("mine", AppSettings.load().notesLanguage)
         with open(Paths.settings(), "w", encoding="utf-8") as f:
             f.write('{"notesLanguage" : "ja"}')
-        self.assertEqual("mine", AppSettings.load().notesLanguage)
+        self.assertEqual("ja", AppSettings.load().notesLanguage)
 
     def test_todo_owner_names_people_when_voices_are_told_apart(self):
         lines = [TranscriptLine(id="h%d-%d" % (i, i), t=i * 3, src="we should ship this on Friday", voice=i % 2) for i in range(12)]

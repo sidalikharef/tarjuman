@@ -157,23 +157,46 @@ class SettingsWindow(Gtk.Window):
             s.target = v
             save()
 
+        def set_source(v):
+            s.sourceLanguage = v
+            save()
+            app.changed()
+
         def set_notes(v):
             app.listen.set_notes_language(v)
 
         def set_ui(v):
             s.uiLanguage = v
             save()
+
+        def set_theme(v):
+            s.theme = v
+            save()
+            ui.apply_theme(v)
+
         names = {code: name for name, code in TARGETS}
         heard = app.listen.meeting_language(app.listen.session_id) if app.listen.listening else None
         notes_options = [("mine", LF("我的语言 · %@", names.get(s.target_code, s.target_code))),
                          ("source", LF("会议原文 · %@", names.get(heard, heard)) if heard else L("会议原文"))]
+        source_options = [("auto", L("自动识别"))] + [(c, names.get(c, c)) for c in ["ar", "en", "fr", "it", "zh", "ja", "ko", "es", "de", "pt", "ru", "tr"]]
+        source_options.append(("ar-DZ", "Algerian Darija (experimental)"))
+        summary_options = list(notes_options) + [(c, names.get(c, c)) for c in ["ar", "en", "fr", "it", "zh"] if c not in (s.target_code,)]
         combos = [choice(target_options(), s.target, set_target),
                   ui.segmented(notes_options, s.notesLanguage, set_notes),
                   choice([("system", L("跟随系统")), ("zh-Hans", "简体中文"), ("en", "English"), ("ja", "日本語"), ("ko", "한국어")],
-                         s.uiLanguage, set_ui)]
+                         s.uiLanguage, set_ui),
+                  choice(source_options, getattr(s, "sourceLanguage", "auto"), set_source),
+                  choice([("system", L("跟随系统")), ("light", "Light"), ("dark", "Dark")], getattr(s, "theme", "system"), set_theme)]
         ui_row = ui.prow(L("界面语言"), combos[2], L("重启Tarjuman后生效"))
-        page.pack_start(self._group(L("语言"), ui.boxed([ui.prow(L("翻译成"), combos[0]), ui.prow(L("纪要语言"), combos[1], L("实时纪要和完整版同一种语言")), ui_row])),
-                        False, False, 0)
+        page.pack_start(self._group(L("语言"), ui.boxed([
+            ui.prow(L("识别语言"), combos[3], L("自动识别可用于多语言会议；也可手动指定")),
+            ui.prow(L("翻译成"), combos[0]),
+            ui.prow(L("纪要语言"), combos[1], L("实时纪要和完整版同一种语言")),
+            ui_row,
+        ])), False, False, 0)
+        page.pack_start(self._group(L("外观"), ui.boxed([
+            ui.prow(L("主题"), combos[4], L("浅色、深色或跟随系统")),
+        ])), False, False, 0)
 
         from .word_list import WordList
         self.word_list = WordList(app, self._group)
