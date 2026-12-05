@@ -1,15 +1,18 @@
-import { tokens } from "@tarjuman/design-system";
-
+import { SiteShell, PageHeader } from "../components/site-shell";
 export default function Page() {
   return (
-    <main style={{ background: tokens.color.background, color: tokens.color.foreground, minHeight: "100vh", fontFamily: tokens.font.sans, padding: "48px 24px" }}>
-      <div style={{ maxWidth: 900, margin: "0 auto" }}>
-        <a href="/" style={{ color: tokens.color.mutedForeground, textDecoration: "none" }}>Tarjuman</a>
-        <h1 style={{ fontSize: 40, margin: "12px 0" }}>Community</h1>
-        <p style={{ color: tokens.color.mutedForeground }}>
-          This page is part of the Tarjuman website migration (Phase 5). Content will be expanded with verified product information.
-        </p>
-      </div>
-    </main>
+    <SiteShell>
+      <PageHeader eyebrow="Community" title="Built in the open." description="Tarjuman is open source. Contributions, bug reports, and feedback are welcome." />
+      <section className="py-14 grid gap-6 md:grid-cols-2">
+        <a href="https://github.com/sidalikharef/tarjuman" className="rounded-xl border border-white/10 bg-white/[0.02] p-6 hover:bg-white/[0.04]">
+          <h2 className="font-semibold">GitHub</h2>
+          <p className="mt-2 text-sm text-zinc-400">Source code, issues, releases, and roadmap.</p>
+        </a>
+        <a href="https://github.com/sidalikharef/tarjuman/issues" className="rounded-xl border border-white/10 bg-white/[0.02] p-6 hover:bg-white/[0.04]">
+          <h2 className="font-semibold">Issues</h2>
+          <p className="mt-2 text-sm text-zinc-400">Report bugs or request features with clear reproduction steps.</p>
+        </a>
+      </section>
+    </SiteShell>
   );
 }

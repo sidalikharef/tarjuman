@@ -22,7 +22,11 @@ export interface Meeting {
   folder?: string;
   tags?: string[];
   favorite?: boolean;
+  deleted?: boolean;
   hasAudio?: boolean;
+  duration?: number;
+  lineCount?: number;
+  updatedAt?: string;
 }
 
 export interface TranscriptSegment {

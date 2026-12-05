@@ -18,7 +18,23 @@
     "@tarjuman/types": "workspace:*",
     "@tarjuman/ui": "workspace:*",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "@tarjuman/icons": "workspace:*",
+    "@tanstack/react-query": "^5.90.2",
+    "@tanstack/react-table": "^8.21.3",
+    "lucide-react": "^0.544.0",
+    "react-router-dom": "^7.9.3",
+    "zustand": "^5.0.8",
+    "sonner": "^2.0.7",
+    "react-hook-form": "^7.63.0",
+    "@hookform/resolvers": "^5.2.2",
+    "zod": "^4.1.11",
+    "recharts": "^2.15.4",
+    "react-resizable-panels": "^3.0.6",
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^3.3.1",
+    "cmdk": "^1.1.1",
+    "@tauri-apps/api": "^2.5.0"
   },
   "devDependencies": {
     "@tarjuman/typescript-config": "workspace:*",
@@ -26,6 +42,8 @@
     "@types/react-dom": "^19.1.2",
     "@vitejs/plugin-react": "^4.4.1",
     "typescript": "^5.8.2",
-    "vite": "^6.3.5"
+    "vite": "^6.3.5",
+    "@tailwindcss/vite": "^4.1.13",
+    "tailwindcss": "^4.1.13"
   }
 }

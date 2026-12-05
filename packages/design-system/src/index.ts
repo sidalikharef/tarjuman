@@ -1,3 +1,65 @@
+export const themeTokens = {
+  light: {
+    background: "oklch(1 0 0)",
+    foreground: "oklch(0.141 0.005 285.823)",
+    card: "oklch(1 0 0)",
+    cardForeground: "oklch(0.141 0.005 285.823)",
+    popover: "oklch(1 0 0)",
+    popoverForeground: "oklch(0.141 0.005 285.823)",
+    primary: "oklch(0.585 0.233 277.117)",
+    primaryForeground: "oklch(0.985 0 0)",
+    secondary: "oklch(0.967 0.001 286.375)",
+    secondaryForeground: "oklch(0.21 0.006 285.885)",
+    muted: "oklch(0.967 0.001 286.375)",
+    mutedForeground: "oklch(0.552 0.016 285.938)",
+    accent: "oklch(0.967 0.001 286.375)",
+    accentForeground: "oklch(0.21 0.006 285.885)",
+    destructive: "oklch(0.577 0.245 27.325)",
+    border: "oklch(0.92 0.004 286.32)",
+    input: "oklch(0.92 0.004 286.32)",
+    ring: "oklch(0.585 0.233 277.117)",
+    sidebar: "oklch(0.985 0 0)",
+    sidebarForeground: "oklch(0.141 0.005 285.823)",
+    sidebarPrimary: "oklch(0.585 0.233 277.117)",
+    sidebarPrimaryForeground: "oklch(0.985 0 0)",
+    sidebarAccent: "oklch(0.967 0.001 286.375)",
+    sidebarAccentForeground: "oklch(0.21 0.006 285.885)",
+    sidebarBorder: "oklch(0.92 0.004 286.32)",
+    sidebarRing: "oklch(0.585 0.233 277.117)",
+  },
+  dark: {
+    background: "oklch(0.141 0.005 285.823)",
+    foreground: "oklch(0.985 0 0)",
+    card: "oklch(0.21 0.006 285.885)",
+    cardForeground: "oklch(0.985 0 0)",
+    popover: "oklch(0.21 0.006 285.885)",
+    popoverForeground: "oklch(0.985 0 0)",
+    primary: "oklch(0.585 0.233 277.117)",
+    primaryForeground: "oklch(0.985 0 0)",
+    secondary: "oklch(0.274 0.006 286.033)",
+    secondaryForeground: "oklch(0.985 0 0)",
+    muted: "oklch(0.274 0.006 286.033)",
+    mutedForeground: "oklch(0.705 0.015 286.067)",
+    accent: "oklch(0.274 0.006 286.033)",
+    accentForeground: "oklch(0.985 0 0)",
+    destructive: "oklch(0.704 0.191 22.216)",
+    border: "oklch(1 0 0 / 10%)",
+    input: "oklch(1 0 0 / 15%)",
+    ring: "oklch(0.585 0.233 277.117)",
+    sidebar: "oklch(0.18 0.006 285.885)",
+    sidebarForeground: "oklch(0.985 0 0)",
+    sidebarPrimary: "oklch(0.585 0.233 277.117)",
+    sidebarPrimaryForeground: "oklch(0.985 0 0)",
+    sidebarAccent: "oklch(0.274 0.006 286.033)",
+    sidebarAccentForeground: "oklch(0.985 0 0)",
+    sidebarBorder: "oklch(1 0 0 / 10%)",
+    sidebarRing: "oklch(0.585 0.233 277.117)",
+  },
+} as const;
+
+export type ThemeMode = "dark" | "light" | "system";
+
+
 export const tokens = {
   color: {
     background: "#09090B",
@@ -15,15 +77,6 @@ export const tokens = {
       mutedForeground: "#71717A",
     },
   },
-  radius: {
-    sm: "6px",
-    md: "10px",
-    lg: "14px",
-  },
-  font: {
-    sans: "Geist, Inter, 'Noto Sans Arabic', 'Noto Sans CJK SC', system-ui, sans-serif",
-    mono: "'Geist Mono', ui-monospace, SFMono-Regular, monospace",
-  },
+  radius: { sm: "6px", md: "10px", lg: "14px" },
+  font: { sans: "Inter, 'Noto Sans Arabic', 'Noto Sans CJK SC', system-ui, sans-serif", mono: "ui-monospace, SFMono-Regular, monospace" },
 } as const;
-
-export type ThemeMode = "dark" | "light" | "system";

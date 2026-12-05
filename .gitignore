@@ -62,3 +62,24 @@ target/
 .env
 .env.*
 !.env.example
+
+# JS/TS monorepo
+node_modules/
+.pnpm-store/
+.next/
+dist/
+.turbo/
+*.tsbuildinfo
+apps/web/next-env.d.ts
+apps/desktop/src-tauri/gen/
+apps/desktop/src-tauri/target/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local env
+.env
+.env.*
+!.env.example

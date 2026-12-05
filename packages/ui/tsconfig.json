@@ -1,5 +1,10 @@
 {
   "extends": "@tarjuman/typescript-config/react.json",
-  "compilerOptions": { "outDir": "dist", "rootDir": "src", "declaration": true, "noEmit": false },
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
   "include": ["src"]
 }

@@ -1,15 +1,16 @@
-import { tokens } from "@tarjuman/design-system";
-
+import { SiteShell, PageHeader } from "../components/site-shell";
 export default function Page() {
   return (
-    <main style={{ background: tokens.color.background, color: tokens.color.foreground, minHeight: "100vh", fontFamily: tokens.font.sans, padding: "48px 24px" }}>
-      <div style={{ maxWidth: 900, margin: "0 auto" }}>
-        <a href="/" style={{ color: tokens.color.mutedForeground, textDecoration: "none" }}>Tarjuman</a>
-        <h1 style={{ fontSize: 40, margin: "12px 0" }}>Privacy</h1>
-        <p style={{ color: tokens.color.mutedForeground }}>
-          This page is part of the Tarjuman website migration (Phase 5). Content will be expanded with verified product information.
-        </p>
-      </div>
-    </main>
+    <SiteShell>
+      <PageHeader eyebrow="Privacy" title="Your meetings stay yours." description="Tarjuman is designed as a local-first application. This page describes the product privacy model." />
+      <section className="py-14 max-w-3xl space-y-6 text-sm leading-7 text-zinc-400">
+        <div className="rounded-xl border border-white/10 bg-white/[0.02] p-6 space-y-4">
+          <p><strong className="text-zinc-200">Local data.</strong> Meeting records, transcripts, and settings are stored locally by the desktop application unless you explicitly export or share them.</p>
+          <p><strong className="text-zinc-200">No hidden uploads.</strong> The website does not access private local meeting data. Cloud AI providers are opt-in configuration choices.</p>
+          <p><strong className="text-zinc-200">Credentials.</strong> API keys are intended to be stored securely by the desktop/engine layer and never exposed in frontend logs.</p>
+          <p><strong className="text-zinc-200">Open source.</strong> The code is available for inspection under Apache-2.0.</p>
+        </div>
+      </section>
+    </SiteShell>
   );
 }

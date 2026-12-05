@@ -3,14 +3,21 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Tarjuman — Every conversation. Every language.",
-  description: "Open-source multilingual AI meeting assistant for transcription, translation, and notes.",
+  description: "Open-source multilingual meeting assistant for live transcription, translation, and notes.",
   metadataBase: new URL("https://tarjumanhub.com"),
+  openGraph: {
+    title: "Tarjuman",
+    description: "Open-source multilingual meeting assistant for live transcription, translation, and notes.",
+    url: "https://tarjumanhub.com",
+    siteName: "Tarjuman",
+    type: "website",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body>{children}</body>
+    <html lang="en" suppressHydrationWarning>
+      <body className="min-h-screen bg-background text-foreground antialiased">{children}</body>
     </html>
   );
 }

@@ -1,15 +1,20 @@
-import { tokens } from "@tarjuman/design-system";
-
+import { SiteShell, PageHeader } from "../components/site-shell";
 export default function Page() {
   return (
-    <main style={{ background: tokens.color.background, color: tokens.color.foreground, minHeight: "100vh", fontFamily: tokens.font.sans, padding: "48px 24px" }}>
-      <div style={{ maxWidth: 900, margin: "0 auto" }}>
-        <a href="/" style={{ color: tokens.color.mutedForeground, textDecoration: "none" }}>Tarjuman</a>
-        <h1 style={{ fontSize: 40, margin: "12px 0" }}>Changelog</h1>
-        <p style={{ color: tokens.color.mutedForeground }}>
-          This page is part of the Tarjuman website migration (Phase 5). Content will be expanded with verified product information.
-        </p>
-      </div>
-    </main>
+    <SiteShell>
+      <PageHeader eyebrow="Changelog" title="What’s changing." description="User-visible changes are tracked in the repository changelog." />
+      <section className="py-14 prose prose-invert max-w-3xl">
+        <div className="rounded-xl border border-white/10 bg-white/[0.02] p-6">
+          <h2 className="text-lg font-semibold">0.0.0 — in development</h2>
+          <ul className="mt-4 space-y-2 text-sm text-zinc-400 list-disc pl-5">
+            <li>New monorepo structure for desktop, web, engine, and shared packages.</li>
+            <li>React + Vite desktop shell with shadcn/ui components.</li>
+            <li>Next.js marketing website foundation.</li>
+            <li>JSON-RPC engine bridge for meeting data.</li>
+          </ul>
+          <p className="mt-4 text-sm text-zinc-500">See the full changelog in the repository for detailed history.</p>
+        </div>
+      </section>
+    </SiteShell>
   );
 }
