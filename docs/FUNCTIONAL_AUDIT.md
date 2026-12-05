@@ -61,3 +61,14 @@ python3 -m py_compile linux/cicada/core/models.py linux/cicada/core/session_stor
 cd linux && PYTHONPATH=. DISPLAY=:0 timeout 20 python3 - <<'PY' ... Gtk smoke harness ... PY
 cd linux && PYTHONPATH=. timeout 15 python3 -m cicada.app  # real launch smoke
 ```
+
+## Phase 5 migration audit (started)
+
+| Area | Status | Notes | Verification |
+|------|--------|-------|--------------|
+| Monorepo scaffold (M1) | PARTIAL | Turborepo/pnpm workspace, shared packages, desktop/web/engine skeletons created on `feat/modern-monorepo`. JS deps not installed/built in this run. | File/manifest inspection |
+| Headless engine JSON-RPC (M2 foundation) | PARTIAL | `apps/engine` wraps existing `linux/cicada/core` via newline-delimited JSON-RPC over stdio. Supports health, meeting list/get/create/set_state/trash/restore/export. No live audio/STT/translation sidecar wiring yet. | `python3 -m unittest discover -s apps/engine/tests` (1 pass) |
+| Existing Linux GTK app | WORKING (baseline preserved) | No GTK/core behavior removal; core reused by engine wrapper. | `python3 -m unittest discover -s linux/tests` (393 pass, 1 skipped) |
+| Tauri desktop connected to engine | NOT IMPLEMENTED | Shell only; no IPC bridge/UI data wiring. | None |
+| Next.js website | NOT IMPLEMENTED | Route/content scaffold only; no production build verification. | None |
+| Data migration | NOT IMPLEMENTED | No storage migration performed; engine uses existing Paths/CICADA_HOME. | None |

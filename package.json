@@ -1,0 +1,24 @@
+{
+  "name": "tarjuman-monorepo",
+  "private": true,
+  "version": "0.0.0",
+  "packageManager": "pnpm@12.18.0",
+  "scripts": {
+    "dev": "turbo dev",
+    "dev:desktop": "turbo dev --filter=@tarjuman/desktop",
+    "dev:web": "turbo dev --filter=@tarjuman/web",
+    "dev:engine": "python3 apps/engine/src/tarjuman_engine/main.py",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "test": "turbo test",
+    "test:engine": "python3 -m unittest discover -s apps/engine/tests",
+    "format": "prettier --check .",
+    "format:write": "prettier --write ."
+  },
+  "devDependencies": {
+    "prettier": "^3.5.3",
+    "turbo": "^2.5.6",
+    "typescript": "^5.8.2"
+  }
+}

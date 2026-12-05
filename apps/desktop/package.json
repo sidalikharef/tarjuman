@@ -1,0 +1,31 @@
+{
+  "name": "@tarjuman/desktop",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "echo 'lint:desktop'",
+    "test": "echo 'test:desktop'"
+  },
+  "dependencies": {
+    "@tarjuman/design-system": "workspace:*",
+    "@tarjuman/engine-client": "workspace:*",
+    "@tarjuman/i18n": "workspace:*",
+    "@tarjuman/types": "workspace:*",
+    "@tarjuman/ui": "workspace:*",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@tarjuman/typescript-config": "workspace:*",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.4.1",
+    "typescript": "^5.8.2",
+    "vite": "^6.3.5"
+  }
+}

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Started Phase 5 monorepo migration on `feat/modern-monorepo` (Turborepo/pnpm scaffold, shared TS packages, Next.js web shell, Tauri desktop shell).
+- Added headless Python engine JSON-RPC sidecar foundation (`apps/engine`) reusing existing `linux/cicada/core` with contract tests.
+- Preserved existing Linux GTK app and native platform directories; no data migration or destructive moves.
+
 One section per release, newest first; one version covers every platform. `scripts/release.sh`
 writes it from the `feat:` and `fix:` commits since the last tag, grouped by platform (the commit's
 scope), and the release workflow publishes it as the release notes. Since 1.1.2 every release ships

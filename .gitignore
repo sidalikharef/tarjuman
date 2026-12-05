@@ -44,3 +44,21 @@ __pycache__/
 # Local AI models/venvs
 .venv-ai/
 linux/.venv-ai/
+
+# JS/TS monorepo
+node_modules/
+.pnpm-store/
+.turbo/
+.next/
+dist/
+out/
+*.tsbuildinfo
+
+# Tauri / Rust
+apps/desktop/src-tauri/target/
+target/
+
+# Env
+.env
+.env.*
+!.env.example

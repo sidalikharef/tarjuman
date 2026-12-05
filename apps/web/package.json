@@ -1,0 +1,28 @@
+{
+  "name": "@tarjuman/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "echo 'lint:web'",
+    "test": "echo 'test:web'"
+  },
+  "dependencies": {
+    "@tarjuman/design-system": "workspace:*",
+    "@tarjuman/i18n": "workspace:*",
+    "next": "^15.3.2",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@tarjuman/typescript-config": "workspace:*",
+    "@types/node": "^22.15.3",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "typescript": "^5.8.2"
+  }
+}

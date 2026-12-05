@@ -74,3 +74,14 @@ This roadmap tracks the Fedora/Linux-first fork of Cicada into Tarjuman (ترج�
 - Add unit tests for every new data model/store/export behavior.
 - Smoke-test the GTK app on Fedora/Wayland (or XWayland fallback) and capture screenshots.
 - Do not claim unsupported languages/providers/offline modes as available.
+
+## Phase 5 (Migration) - Modern monorepo / Tauri desktop / web (in progress, `feat/modern-monorepo`)
+
+- [x] M1 scaffold: Turborepo + pnpm workspace, shared TS config/types/design-system/i18n/icons/ui/engine-client packages, desktop/web/engine app skeletons.
+- [x] M2 foundation: headless Python engine JSON-RPC sidecar wrapper over existing `linux/cicada/core` (health + meeting CRUD/export contract), engine contract tests.
+- [ ] M2 complete: sidecar lifecycle, full meeting controller API, real-time STT/translation/notes/audio events, provider/model/settings APIs.
+- [ ] M3: desktop shell connected to real engine data (overview/library/navigation).
+- [ ] M4: live meeting + details workflows connected to engine.
+- [ ] M5: settings/model management/overlay/exports.
+- [ ] M6: marketing website content + deployment config.
+- [ ] M7: e2e tests, packaging, migration verification, parity gate before merge to `main`.
