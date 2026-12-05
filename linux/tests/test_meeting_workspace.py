@@ -12,7 +12,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 from cicada.core import export_service  # noqa: E402
-from cicada.core.models import MeetingNotes, NoteTopic, Session, TranscriptLine, now  # noqa: E402
+from cicada.core.models import (  # noqa: E402
+    MeetingNotes, NoteTopic, Session, TranscriptLine, now,
+    SESSION_DRAFT, SESSION_RECORDING, SESSION_PAUSED, SESSION_COMPLETED, SESSION_INTERRUPTED,
+)
 from cicada.core.session_store import SessionStore  # noqa: E402
 from cicada.core.settings import AppSettings  # noqa: E402
 from cicada.core.support import Paths  # noqa: E402
@@ -256,3 +259,88 @@ class ExportServiceTests(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MeetingLifecycleTests(Base):
+    def test_create_makes_draft_without_fake_ended_at(self):
+        store = SessionStore()
+        s = store.create("Draft")
+        got = store.get(s.id)
+        self.assertEqual(SESSION_DRAFT, got.state)
+        self.assertEqual(SESSION_DRAFT, got.effective_state)
+        self.assertIsNone(got.endedAt)
+
+    def test_begin_and_end_set_recording_and_completed_states(self):
+        store = SessionStore()
+        s = store.begin()
+        self.assertEqual(SESSION_RECORDING, store.get(s.id).state)
+        store.append(s.id, TranscriptLine(id="l1", t=0.0, speaker="them", src="hi"))
+        store.end(s.id)
+        got = store.get(s.id)
+        self.assertEqual(SESSION_COMPLETED, got.state)
+        self.assertIsNotNone(got.endedAt)
+
+    def test_recover_interrupted_marks_active_session_not_draft(self):
+        store = SessionStore()
+        s = store.begin()
+        store.append(s.id, TranscriptLine(id="l1", t=0.0, speaker="them", src="hi"))
+        with store._gate:
+            store._sessions[s.id].endedAt = None
+            store._sessions[s.id].state = SESSION_RECORDING
+            store.live = None
+            store._dirty.add(s.id)
+        store.flush()
+        store2 = SessionStore()
+        got = store2.get(s.id)
+        self.assertEqual(SESSION_INTERRUPTED, got.state)
+        self.assertIsNotNone(got.endedAt)
+
+        # draft should not be turned into interrupted
+        store3 = SessionStore()
+        d = store3.create("Draft")
+        with store3._gate:
+            store3._sessions[d.id].endedAt = None
+            store3._sessions[d.id].state = SESSION_DRAFT
+            store3._dirty.add(d.id)
+        store3.flush()
+        store4 = SessionStore()
+        gotd = store4.get(d.id)
+        self.assertEqual(SESSION_DRAFT, gotd.state)
+        self.assertIsNone(gotd.endedAt)
+
+    def test_state_round_trip_legacy_inference(self):
+        legacy = Session.read('{"id":"x","title":"Old","startedAt":"2026-01-01T00:00:00Z","lines":[{"id":"l1","t":0,"speaker":"them","src":"hi","srcLang":"en","dstLang":"fr"}],"hasAudio":false}')
+        self.assertEqual(SESSION_INTERRUPTED, legacy.effective_state)
+        done = Session.read('{"id":"x","title":"Old","startedAt":"2026-01-01T00:00:00Z","endedAt":"2026-01-01T00:10:00Z","lines":[],"hasAudio":false}')
+        self.assertEqual(SESSION_COMPLETED, done.effective_state)
+        draft = Session(id="d", title="d", state=SESSION_DRAFT)
+        self.assertEqual(SESSION_DRAFT, Session.read(draft.write()).effective_state)
+
+
+class ListenLifecycleTests(Base):
+    def test_pause_resume_updates_session_state(self):
+        from cicada.core.listen import ListenEngine
+        from cicada.core.ling import LingClient
+        from cicada.core.notes import NotesEngine
+        from cicada.core.translator import Translator
+
+        class Key:
+            def read(self):
+                return None
+
+        store = SessionStore()
+        settings = AppSettings()
+        ling = LingClient(Key(), config=settings.ai_config)
+        engine = ListenEngine(ling, Translator(ling), store, NotesEngine(ling, store), settings)
+        s = store.begin()
+        engine.session_id = s.id
+        engine.listening = True
+        engine.paused = False
+
+        engine.pause()
+        self.assertTrue(engine.paused)
+        self.assertEqual(SESSION_PAUSED, store.get(s.id).state)
+
+        engine.resume()
+        self.assertFalse(engine.paused)
+        self.assertEqual(SESSION_RECORDING, store.get(s.id).state)

@@ -569,6 +569,11 @@ class Controller:
         else:
             self.start_listening(*self.heard_source())
 
+    def toggle_pause(self) -> None:
+        if self.listen.listening:
+            self.listen.toggle_pause()
+            self.changed()
+
     def room_mic(self) -> str:
         if self.forced_room_mic:
             return self.forced_room_mic

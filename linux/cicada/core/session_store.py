@@ -6,7 +6,7 @@ import threading
 from datetime import datetime, timezone
 
 from . import aac, speakers, strings
-from .models import Session, now
+from .models import Session, now, SESSION_DRAFT, SESSION_RECORDING, SESSION_PAUSED, SESSION_PROCESSING, SESSION_COMPLETED, SESSION_INTERRUPTED, SESSION_FAILED
 from .support import Log, Paths, clock
 
 
@@ -105,10 +105,12 @@ class SessionStore:
         at = (at or now()).replace(microsecond=0)
         local = at.astimezone()
         sid = local.strftime("%Y%m%d-%H%M%S")
-        s = Session(id=sid, title=default_title(at), startedAt=at)
+        s = Session(id=sid, title=default_title(at), startedAt=at, state=SESSION_RECORDING)
         with self._gate:
             self._sessions[sid] = s
             self.live = sid
+        self._mark_dirty(sid)
+        self.flush()
         return s
 
     def append(self, sid: str, line) -> None:
@@ -249,7 +251,7 @@ class SessionStore:
                 s.title, s.renamed = default_title(s.startedAt), False
         self._mutate(sid, change)
 
-    def end(self, sid: str, ended_at=None) -> None:
+    def end(self, sid: str, ended_at=None, state: str = SESSION_COMPLETED) -> None:
         with self._gate:
             s = self._sessions.get(sid)
             if self.live == sid:
@@ -257,10 +259,12 @@ class SessionStore:
             if s is None:
                 return
             s.endedAt = max(ended_at, s.startedAt) if ended_at is not None else now()
+            s.state = state if state in (SESSION_COMPLETED, SESSION_INTERRUPTED, SESSION_FAILED, SESSION_DRAFT) else SESSION_COMPLETED
             empty = not s.lines
             path = self.audio_path(sid)
             s.hasAudio = os.path.isfile(path) or (os.path.isfile(aac.partial(path)) and os.path.getsize(aac.partial(path)) > 0)
-        if empty:
+        # Keep drafts and any session that already has audio/notes; only delete truly empty accidental live sessions.
+        if empty and s.state != SESSION_DRAFT and not s.hasAudio and not (s.notes and not s.notes.is_empty):
             self.delete(sid)
         else:
             self._mark_dirty(sid)
@@ -328,6 +332,20 @@ class SessionStore:
 
     def set_description(self, sid: str, description: str) -> None:
         self._mutate(sid, lambda s: setattr(s, "description", (description or "").strip()))
+        self.flush()
+
+    def set_state(self, sid: str, state: str) -> None:
+        from .models import SESSION_STATES
+        if state not in SESSION_STATES:
+            return
+        def change(s):
+            s.state = state
+            if state == "draft":
+                s.endedAt = None
+            elif state in ("completed", "interrupted", "failed"):
+                if s.endedAt is None:
+                    s.endedAt = now()
+        self._mutate(sid, change)
         self.flush()
 
     def set_languages(self, sid: str, source: str | None = None, target: str | None = None, summary: str | None = None) -> None:
@@ -420,7 +438,7 @@ class SessionStore:
                 n += 1
                 sid = "%s-%d" % (base, n)
         s = Session(id=sid, title=(title.strip() or default_title(at)), description=(description or "").strip(),
-                    startedAt=at, renamed=bool(title.strip()))
+                    startedAt=at, renamed=bool(title.strip()), state=SESSION_DRAFT)
         with self._gate:
             self._sessions[sid] = s
         self._mark_dirty(sid)
@@ -434,16 +452,23 @@ class SessionStore:
         with self._gate:
             items = list(self._sessions.values())
         for s in items:
-            if s.id == self.live or s.endedAt is not None:
+            if s.id == self.live:
+                continue
+            if s.state == SESSION_DRAFT:
+                continue
+            if s.endedAt is not None and s.state not in (SESSION_RECORDING, SESSION_PAUSED, SESSION_PROCESSING):
                 continue
             has_audio = os.path.isfile(self.audio_path(s.id)) or os.path.isfile(aac.partial(self.audio_path(s.id)))
-            if s.lines or has_audio or s.notes:
-                def fix(sess, has_audio=has_audio):
-                    sess.endedAt = sess.endedAt or now()
-                    sess.hasAudio = sess.hasAudio or has_audio
-                    sess.importing = None
-                self._mutate(s.id, fix)
-                changed.append(s.id)
+            was_active = s.state in (SESSION_RECORDING, SESSION_PAUSED, SESSION_PROCESSING) or (s.endedAt is None and (s.lines or has_audio or s.notes))
+            if not was_active:
+                continue
+            def fix(sess, has_audio=has_audio):
+                sess.endedAt = sess.endedAt or now()
+                sess.hasAudio = sess.hasAudio or has_audio
+                sess.importing = None
+                sess.state = SESSION_INTERRUPTED
+            self._mutate(s.id, fix)
+            changed.append(s.id)
         if changed:
             self.flush()
         return changed

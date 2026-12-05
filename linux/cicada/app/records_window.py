@@ -202,6 +202,7 @@ class RecordsWindow(Gtk.Window):
         else:
             state = "auto" if app.auto_ended else "setup" if app.setup_left else "idle"
         key = (state, app.ending.reason.kind + app.ending.reason.name if state == "ending" else
+               ("paused" if getattr(app.listen, "paused", False) else "live") if state == "live" else
                str(app.setup_left) if state == "setup" else "")
         if key != getattr(self, "_pill_state", None):
             first = getattr(self, "_pill_state", None) is None
@@ -245,7 +246,9 @@ class RecordsWindow(Gtk.Window):
                 box.pack_start(b, False, False, 0)
             elif state == "live":
                 show = Gtk.Button()
-                inner = ui.hbox(10, self._breathing_logo(22), ui.text(L("正在听"), 13, "ink", bold=True, wrap=False, ellipsize=False))
+                paused = bool(getattr(self.app.listen, "paused", False))
+                status = L("已暂停") if paused else L("正在听")
+                inner = ui.hbox(10, self._breathing_logo(22), ui.text(status, 13, "ink", bold=True, wrap=False, ellipsize=False))
                 self._bars = []
                 meter = ui.hbox(2)
                 meter.set_valign(Gtk.Align.CENTER)
@@ -263,10 +266,15 @@ class RecordsWindow(Gtk.Window):
                 ui.classes(show, "pillshow")
                 show.set_tooltip_text(L("显示实时纪要") if self.app.settings.view == "notes" else L("显示字幕条"))
                 show.connect("clicked", lambda *_: self.app.show_notes())
+                pause = ui.button(L("继续") if paused else L("暂停"), self.app.toggle_pause, "pillkeep")
+                pause.set_valign(Gtk.Align.CENTER)
                 end = ui.button(L("结束"), lambda: self.app.request_stop(self), "pillend")
                 end.set_valign(Gtk.Align.CENTER)
                 end.get_accessible().set_name(L("结束会议"))
-                box.pack_start(self._live_pill(show, end), False, False, 0)
+                pill = self._live_pill(show, end)
+                pill.pack_start(pause, False, False, 0)
+                pill.reorder_child(pause, 1)
+                box.pack_start(pill, False, False, 0)
                 GLib.timeout_add(80, self._meter)
             else:
                 show = Gtk.Button()
@@ -605,21 +613,11 @@ class RecordsWindow(Gtk.Window):
                 self.app.start_listening(*self.app.heard_source(), session_id=s.id)
             else:
                 # keep as draft but do not start a conflicting session
-                with self.app.store._gate:
-                    sess = self.app.store.get(s.id)
-                    if sess and sess.endedAt is None:
-                        sess.endedAt = sess.startedAt
-                self.app.store._mark_dirty(s.id)
-                self.app.store.flush()
+                self.app.store.set_state(s.id, "draft")
                 self.toasts.show(L("已有会议正在进行中"))
         else:
-            # Draft meeting: keep record but mark as not-live/ended to avoid recovery confusion.
-            with self.app.store._gate:
-                sess = self.app.store.get(s.id)
-                if sess and sess.endedAt is None:
-                    sess.endedAt = sess.startedAt
-            self.app.store._mark_dirty(s.id)
-            self.app.store.flush()
+            # Draft meeting: keep as explicit draft.
+            self.app.store.set_state(s.id, "draft")
 
         self.selected = s.id
         self.nav = "all"

@@ -255,6 +255,16 @@ class MeetingNotes:
                             updatedAt=iso_read(string(o.get("updatedAt"))))
 
 
+SESSION_DRAFT = "draft"
+SESSION_RECORDING = "recording"
+SESSION_PAUSED = "paused"
+SESSION_PROCESSING = "processing"
+SESSION_COMPLETED = "completed"
+SESSION_INTERRUPTED = "interrupted"
+SESSION_FAILED = "failed"
+SESSION_STATES = {SESSION_DRAFT, SESSION_RECORDING, SESSION_PAUSED, SESSION_PROCESSING, SESSION_COMPLETED, SESSION_INTERRUPTED, SESSION_FAILED}
+
+
 @dataclass
 class Session:
     id: str = ""
@@ -279,11 +289,12 @@ class Session:
     sourceLanguage: str = ""
     targetLanguage: str = ""
     summaryLanguage: str = ""
+    state: str = ""
     extra: dict = field(default_factory=dict)
 
     KEYS = ("id", "title", "description", "startedAt", "endedAt", "lines", "hasAudio", "notes", "renamed", "voiceNames",
             "voiceGuesses", "sourceFile", "sourcePath", "importing", "room", "favorite", "deletedAt", "folder", "tags",
-            "sourceLanguage", "targetLanguage", "summaryLanguage")
+            "sourceLanguage", "targetLanguage", "summaryLanguage", "state")
 
     @property
     def duration(self) -> float:
@@ -294,6 +305,24 @@ class Session:
     @property
     def deleted(self) -> bool:
         return self.deletedAt is not None
+
+    @property
+    def effective_state(self) -> str:
+        if self.state in SESSION_STATES:
+            return self.state
+        # Backward-compatible inference for legacy records.
+        if self.endedAt is None:
+            # legacy active/interrupted unknown; treat as interrupted unless explicitly live elsewhere
+            return SESSION_INTERRUPTED if (self.lines or self.hasAudio or self.notes) else SESSION_DRAFT
+        return SESSION_COMPLETED
+
+    @property
+    def is_draft(self) -> bool:
+        return self.effective_state == SESSION_DRAFT
+
+    @property
+    def is_active(self) -> bool:
+        return self.effective_state in (SESSION_RECORDING, SESSION_PAUSED, SESSION_PROCESSING)
 
     def to_json(self) -> dict:
         d = {**self.extra, "id": self.id, "title": self.title,
@@ -321,6 +350,8 @@ class Session:
             d["targetLanguage"] = self.targetLanguage
         if self.summaryLanguage:
             d["summaryLanguage"] = self.summaryLanguage
+        if self.state:
+            d["state"] = self.state
         return d
 
     @staticmethod
@@ -328,6 +359,9 @@ class Session:
         vn = obj(o.get("voiceNames"))
         vg = obj(o.get("voiceGuesses"))
         tags = [x for x in arr(o.get("tags")) if isinstance(x, str) and x.strip()]
+        state = string(o.get("state")) or ""
+        if state not in SESSION_STATES:
+            state = ""
         return Session(id=string(o.get("id")) or "", title=string(o.get("title")) or "",
                        description=string(o.get("description")) or "",
                        startedAt=iso_read(string(o.get("startedAt"))) or datetime.fromtimestamp(0, timezone.utc),
@@ -347,6 +381,7 @@ class Session:
                        sourceLanguage=string(o.get("sourceLanguage")) or "",
                        targetLanguage=string(o.get("targetLanguage")) or "",
                        summaryLanguage=string(o.get("summaryLanguage")) or "",
+                       state=state,
                        extra={k: v for k, v in o.items() if k not in Session.KEYS})
 
     @staticmethod

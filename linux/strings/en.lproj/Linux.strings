@@ -294,3 +294,6 @@
 "系统默认麦克风" = "System default microphone";
 "在线会议主持（发起/加入视频会议）尚未接入；当前支持本地录音/系统音频/麦克风捕获。" = "Online meeting hosting (start/join video meetings) is not connected yet; local recording/system audio/microphone capture is supported.";
 "已有会议正在进行中" = "A meeting is already in progress";
+"暂停" = "Pause";
+"继续" = "Resume";
+"已暂停" = "Paused";

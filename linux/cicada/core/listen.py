@@ -134,6 +134,7 @@ class ListenEngine:
         self._line_count = 0
         self._listeners = []
         self.listening = False
+        self.paused = False
         self.session_id = None
         self.recorder = None
         self._recording = None
@@ -240,12 +241,21 @@ class ListenEngine:
                 with self.store._gate:
                     self.store.live = session.id
                     session.endedAt = None
+                    session.state = "recording"
                 self.store._mark_dirty(session.id)
                 self.store._fire(session.id)
             else:
                 session = None
         if session is None:
             session = self.store.begin()
+        else:
+            # ensure state is recording
+            with self.store._gate:
+                s = self.store.get(session.id)
+                if s:
+                    s.state = "recording"
+                    s.endedAt = None
+            self.store._mark_dirty(session.id)
         self.session_id = session.id
         self.source_kind = kind
         with self._gate:
@@ -266,6 +276,7 @@ class ListenEngine:
                 self._recording = RoomMix(rec) if rec is not None else None
             except Exception as e:  # noqa: BLE001
                 Log.d("listen: no recording (%s)" % type(e).__name__)
+        self.paused = False
         self.listening = True
         self._run(self._main)
         self.attach(source, mic)
@@ -288,6 +299,12 @@ class ListenEngine:
                 seconds = len(buf) / RATE
                 if lane.muted:
                     buf = array("h", bytes(len(buf) * 2))
+                if self.paused:
+                    # Keep draining audio while paused; don't transcribe or record.
+                    clock += len(buf)
+                    lane.level = 0.0
+                    lane.peak = lane.peak * 0.995
+                    continue
                 rec = self._recording
                 if rec is not None:
                     if lane is self._main:
@@ -376,10 +393,37 @@ class ListenEngine:
         Log.d("listen: room side stopped")
         self._changed()
 
+    def pause(self) -> None:
+        if not self.listening or self.paused:
+            return
+        self.paused = True
+        if self.session_id:
+            self.store._mutate(self.session_id, lambda s: setattr(s, "state", "paused"))
+            self.store.flush()
+        Log.d("listen: paused")
+        self._changed()
+
+    def resume(self) -> None:
+        if not self.listening or not self.paused:
+            return
+        self.paused = False
+        if self.session_id:
+            self.store._mutate(self.session_id, lambda s: setattr(s, "state", "recording"))
+            self.store.flush()
+        Log.d("listen: resumed")
+        self._changed()
+
+    def toggle_pause(self) -> None:
+        if self.paused:
+            self.resume()
+        else:
+            self.pause()
+
     def stop(self, ended_at=None) -> None:
         if not self.listening:
             return
         self.listening = False
+        self.paused = False
         for lane in self._lanes():
             self._end_lane(lane)
         with self._gate:
