@@ -8,24 +8,60 @@ _plurals: dict = {}
 language = "zh-Hans"
 
 
-def load(ui: str, folders: list) -> None:
-    global _table, _plurals, language
-    head = ui.replace("_", "-").split("-")[0]
-    language = head if head in ("en", "ja", "ko") else "zh-Hans"
+def _lang(ui: str) -> str:
+    code = (ui or "").replace("_", "-")
+    low = code.lower()
+    if low.startswith("zh"):
+        return "zh-Hans"
+    head = low.split("-")[0]
+    if head in ("en", "ja", "ko", "fr", "ar", "it"):
+        return head
+    return "en"
+
+
+def _read_table(lang: str, folders: list) -> dict:
     t: dict = {}
     for folder in folders:
         for name in ("Localizable.strings", "Linux.strings"):
-            path = os.path.join(folder, language + ".lproj", name)
+            path = os.path.join(folder, lang + ".lproj", name)
             if os.path.isfile(path):
                 with open(path, encoding="utf-8") as f:
                     t.update(parse(f.read()))
-    _table = t
-    _plurals = {}
+    return t
+
+
+def _read_plurals(lang: str, folders: list) -> dict:
+    p: dict = {}
     for folder in folders:
-        path = os.path.join(folder, language + ".lproj", "Localizable.stringsdict")
+        path = os.path.join(folder, lang + ".lproj", "Localizable.stringsdict")
         if os.path.isfile(path):
             with open(path, "rb") as f:
-                _plurals.update(parse_plurals(f.read()))
+                p.update(parse_plurals(f.read()))
+    return p
+
+
+def load(ui: str, folders: list) -> None:
+    global _table, _plurals, language
+    language = _lang(ui)
+    # English is the fallback base for missing translations (never Chinese for non-Chinese UI).
+    base = _read_table("en", folders) if language != "en" else {}
+    base_plurals = _read_plurals("en", folders) if language != "en" else {}
+    t = _read_table(language, folders)
+    p = _read_plurals(language, folders)
+    if language == "zh-Hans":
+        _table = t
+        _plurals = p
+    else:
+        merged = dict(base)
+        merged.update(t)
+        merged_plurals = dict(base_plurals)
+        # If the target language provides a plain string, prefer it over the English plural.
+        for k in t:
+            if k not in p:
+                merged_plurals.pop(k, None)
+        merged_plurals.update(p)
+        _table = merged
+        _plurals = merged_plurals
 
 
 def parse_plurals(data: bytes) -> dict:

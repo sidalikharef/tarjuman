@@ -49,6 +49,7 @@ class RecordsWindow(Gtk.Window):
         self._hl_row = None
         self._hl_line = None
         self._bars = None
+        self._play_bars = None
         self._was_following = True
         self._scroll_anim = None
         self._editing = None
@@ -338,10 +339,11 @@ class RecordsWindow(Gtk.Window):
         return SHORTCUTS["toggle"][2].replace(" + Shift + ", " ⇧ ")
 
     def _meter(self) -> bool:
-        if self._pill_state[0] != "live" or not self.app.listen.listening:
+        bars = getattr(self, "_bars", None)
+        if not bars or getattr(self, "_pill_state", (None,))[0] != "live" or not self.app.listen.listening:
             return False
         self._levels = (self._levels + [ui.loudness(self.app.listen.level)])[-8:]
-        for bar, v in zip(self._bars, self._levels):
+        for bar, v in zip(bars, self._levels):
             bar.set_size_request(3, max(3, int(v * 15)))
         return True
 
@@ -689,14 +691,31 @@ class RecordsWindow(Gtk.Window):
         self.bar_side.set_visible(bool(everything) or True)
         self.bar_side.get_child().show_all()
         if not sessions:
-            self.selected = None if not everything else self.selected
+            self.selected = None
         elif self.selected not in [s.id for s in sessions]:
             self.selected = sessions[0].id
         for row in self.list.get_children():
             if row.session_id == self.selected:
                 self.list.select_row(row)
         self._filling = False
-        self.show_detail(empty=not store.visible(), no_match=bool(store.visible()) and not sessions)
+        has_any = bool(store.visible())
+        self._empty_reason = None
+        if not sessions:
+            if self.query.strip():
+                self._empty_reason = "search"
+            elif not has_any:
+                self._empty_reason = "none"
+            elif self.nav == "favorites":
+                self._empty_reason = "favorites"
+            elif self.nav == "trash":
+                self._empty_reason = "trash"
+            elif self.nav == "folders":
+                self._empty_reason = "folders"
+            elif self.nav == "folder":
+                self._empty_reason = "folder"
+            else:
+                self._empty_reason = "none"
+        self.show_detail(empty=(not has_any and not self.query.strip() and self.nav in ("all", "overview")), no_match=bool(self._empty_reason))
 
     def _row_button_press(self, row, event):
         if event.button == 3:
@@ -830,6 +849,67 @@ class RecordsWindow(Gtk.Window):
             self.right.get_vadjustment().get_value() > top.get_allocation().y + top.get_allocation().height
         if show != self.pinned.get_visible():
             self.pinned.set_visible(show)
+
+    def _overview_page(self) -> Gtk.Widget:
+        store = self.app.store
+        sessions = store.visible()
+        favorites = [s for s in sessions if s.favorite]
+        folders = store.folders()
+        total = len(sessions)
+        total_secs = sum(s.duration for s in sessions)
+        recent = sessions[:8]
+
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        ui.pad(page, 24, 32, 24, 32)
+        page.pack_start(ui.text(L("概览"), 24, "heading", bold=True, wrap=False), False, False, 0)
+        page.pack_start(ui.text(L("你的会议、录音和纪要都在这里。"), 13, "secondary"), False, False, 0)
+
+        cards = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        for label, value in ((L("全部会议"), str(total)),
+                             (L("收藏"), str(len(favorites))),
+                             (L("文件夹"), str(len(folders))),
+                             (L("总时长"), clock(total_secs))):
+            card = ui.panel(Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4), "card")
+            inner = card.get_child()
+            ui.pad(inner, 14, 16)
+            inner.pack_start(ui.text(value, 22, "heading", bold=True, wrap=False), False, False, 0)
+            inner.pack_start(ui.text(label, 12, "secondary", wrap=False), False, False, 0)
+            cards.pack_start(card, True, True, 0)
+        page.pack_start(cards, False, False, 0)
+
+        actions = ui.hbox(10)
+        actions.pack_start(ui.button(L("新建会议"), self._new_meeting, "darkbtn"), False, False, 0)
+        actions.pack_start(ui.button(L("开始听"), self.app.toggle_listening, "outline"), False, False, 0)
+        page.pack_start(actions, False, False, 0)
+
+        page.pack_start(ui.text(L("最近会议"), 14, "heading", bold=True, wrap=False), False, False, 8)
+        if not recent:
+            page.pack_start(ui.text(L("还没有会议"), 13, "secondary"), False, False, 0)
+        else:
+            box = ui.vbox(0)
+            for s in recent:
+                row = Gtk.Button()
+                row.set_relief(Gtk.ReliefStyle.NONE)
+                ui.classes(row, "linkrow")
+                inner = ui.hbox(10)
+                left = ui.vbox(2)
+                left.pack_start(ui.text(session_store.display_title(s), 13, "ink", wrap=False), False, False, 0)
+                meta = session_store.header(s)
+                left.pack_start(ui.text(meta, 11, "tertiary", wrap=False), False, False, 0)
+                inner.pack_start(left, True, True, 0)
+                if s.favorite:
+                    inner.pack_end(ui.text("★", 12, "accent", wrap=False), False, False, 0)
+                ui.pad(inner, 10, 8)
+                row.add(inner)
+                row.connect("clicked", lambda _b, sid=s.id: self._open_meeting(sid))
+                box.pack_start(row, False, False, 0)
+            page.pack_start(ui.panel(ui.pad(box, 4, 4), "boxed"), False, False, 0)
+        return page
+
+    def _open_meeting(self, sid: str) -> None:
+        self.selected = sid
+        self.nav = "all"
+        self.fill()
 
     def _setup_page(self) -> Gtk.Widget:
         app = self.app
@@ -981,18 +1061,35 @@ class RecordsWindow(Gtk.Window):
             d.pack_start(self._setup_page(), True, True, 0)
             d.show_all()
             return
+        reason = getattr(self, "_empty_reason", None)
+        if reason == "search":
+            self._search_state(None)
+            d.pack_start(self._status_page("system-search-symbolic", LF("没有找到“%@”", self.query.strip()), "", []), True, True, 0)
+            d.show_all()
+            return
+        if getattr(self, "nav", "all") == "overview" and not self.query.strip():
+            self._search_state(None)
+            d.pack_start(self._overview_page(), True, True, 0)
+            d.show_all()
+            return
+        if reason in ("favorites", "trash", "folders", "folder"):
+            self._search_state(None)
+            titles = {
+                "favorites": (L("还没有收藏"), L("把重要会议标记为收藏，方便快速找到。")),
+                "trash": (L("回收站是空的"), L("删除的会议会先放在这里。")),
+                "folders": (L("还没有文件夹"), L("可以在会议菜单里把会议移动到文件夹。")),
+                "folder": (L("这个文件夹是空的"), L("可以在会议菜单里把会议移动到这里。")),
+            }
+            title, sub = titles.get(reason, (L("还没有会议"), ""))
+            d.pack_start(self._status_page("folder-symbolic", title, sub, []), True, True, 0)
+            d.show_all()
+            return
         if empty:
             d.pack_start(self._welcome_page(), True, True, 0)
             if self.app.tray is not None:
                 hint = ui.text(L("关掉窗口后，Tarjuman在顶栏右上角"), 12, "secondary", wrap=False)
                 hint.set_halign(Gtk.Align.END)
                 d.pack_end(ui.pad(hint, 0, 18, 14, 0), False, False, 0)
-            d.show_all()
-            return
-        if empty or no_match:
-            self._search_state(None)
-        if no_match:
-            d.pack_start(self._status_page("system-search-symbolic", LF("没有找到“%@”", self.query.strip()), "", []), True, True, 0)
             d.show_all()
             return
         s = self.app.store.get(self.selected) if self.selected else None
@@ -1322,12 +1419,16 @@ class RecordsWindow(Gtk.Window):
             ui.retext(label, label.get_text())
 
     def _set_bars(self, row) -> None:
-        bars = self._bars
+        bars = getattr(self, "_play_bars", None)
         slot = getattr(row, "bars_slot", None) if row is not None else None
         if bars is not None and (slot is None or bars.get_parent() is not slot):
-            if bars.get_parent() is not None:
-                bars.destroy()
-            self._bars = bars = None
+            try:
+                parent = bars.get_parent()
+            except Exception:
+                parent = None
+            if parent is not None:
+                parent.remove(bars)
+            self._play_bars = bars = None
         if slot is None or bars is not None:
             return
         moving = Gtk.Settings.get_default().get_property("gtk-enable-animations")
@@ -1336,10 +1437,10 @@ class RecordsWindow(Gtk.Window):
         bars.set_valign(Gtk.Align.START)
         slot.pack_start(bars, False, False, 0)
         bars.show_all()
-        self._bars = bars
+        self._play_bars = bars
 
         def tick():
-            if self._bars is not bars:
+            if getattr(self, "_play_bars", None) is not bars:
                 return False
             t = time.monotonic()
             for i, stick in enumerate(sticks):

@@ -9,6 +9,14 @@ This roadmap tracks the Fedora/Linux-first fork of Cicada into Tarjuman (ترج�
 - Phase 2: provider abstraction (Ling/cloud/local/hybrid), local model plumbing, settings persistence.
 - Phase 3 baseline: recording/export helpers, share/import plumbing, transcript search, vocabulary/fixes, speaker tagging.
 
+## Phase 4.1 - Runtime regression fixes (in progress)
+
+- Fix Settings initialization crash and async refresh lifecycle.
+- Fix localization fallback (missing translations fall back to English, not Chinese keys).
+- Fix empty-state logic (no meetings/favorites/folders/trash vs real search no-results).
+- Improve workspace navigation/overview and meeting management UI.
+- Fix playback meter/bars widget lifecycle regressions.
+
 ## Phase 4A - Language customization (in progress)
 
 - Independent source, translation, interface, and meeting-summary language settings.

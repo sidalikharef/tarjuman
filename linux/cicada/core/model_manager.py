@@ -71,10 +71,11 @@ class DownloadState:
 
 
 def _hf_token() -> str | None:
-    path = os.path.join(Paths.configDir(), "huggingface.token")
+    path = os.path.join(Paths.config(), "huggingface.token")
     try:
         if os.path.isfile(path):
-            tok = open(path).read().strip()
+            with open(path, encoding="utf-8") as f:
+                tok = f.read().strip()
             return tok or None
     except Exception:
         return None
@@ -82,7 +83,7 @@ def _hf_token() -> str | None:
 
 
 def save_hf_token(token: str) -> None:
-    path = os.path.join(Paths.configDir(), "huggingface.token")
+    path = os.path.join(Paths.config(), "huggingface.token")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     if not token.strip():
         try: os.remove(path)
@@ -137,10 +138,11 @@ class DownloadState:
 
 
 def _hf_token() -> str | None:
-    path = os.path.join(Paths.configDir(), "huggingface.token")
+    path = os.path.join(Paths.config(), "huggingface.token")
     try:
         if os.path.isfile(path):
-            tok = open(path).read().strip()
+            with open(path, encoding="utf-8") as f:
+                tok = f.read().strip()
             return tok or None
     except Exception:
         return None
@@ -148,7 +150,7 @@ def _hf_token() -> str | None:
 
 
 def save_hf_token(token: str) -> None:
-    path = os.path.join(Paths.configDir(), "huggingface.token")
+    path = os.path.join(Paths.config(), "huggingface.token")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     if not token.strip():
         try: os.remove(path)

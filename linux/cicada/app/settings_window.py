@@ -183,7 +183,7 @@ class SettingsWindow(Gtk.Window):
         summary_options = list(notes_options) + [(c, names.get(c, c)) for c in ["ar", "en", "fr", "it", "zh"] if c not in (s.target_code,)]
         combos = [choice(target_options(), s.target, set_target),
                   ui.segmented(notes_options, s.notesLanguage, set_notes),
-                  choice([("system", L("跟随系统")), ("zh-Hans", "简体中文"), ("en", "English"), ("ja", "日本語"), ("ko", "한국어")],
+                  choice([("system", L("跟随系统")), ("zh-Hans", "简体中文"), ("en", "English"), ("fr", "Français"), ("ar", "العربية"), ("it", "Italiano"), ("ja", "日本語"), ("ko", "한국어")],
                          s.uiLanguage, set_ui),
                   choice(source_options, getattr(s, "sourceLanguage", "auto"), set_source),
                   choice([("system", L("跟随系统")), ("light", "Light"), ("dark", "Dark")], getattr(s, "theme", "system"), set_theme)]
@@ -631,6 +631,7 @@ class SettingsWindow(Gtk.Window):
                       ui.prow(L("运行设备"), device, L("没有 GPU 时自动回退 CPU（需已安装对应模型）"))]
         self.model_rows_box = ui.vbox(0)
         self.model_rows = {}
+        self.local_health = ui.text("", 11, "tertiary", width_chars=60)
         self._build_model_rows()
         models_panel = ui.panel(ui.pad(self.model_rows_box, 4, 10), "boxed")
         self.hf_token = Gtk.Entry()
@@ -644,7 +645,6 @@ class SettingsWindow(Gtk.Window):
         local_rows2 = list(local_rows) + [hf_row]
         local_box = self._group(L("本地 AI"), ui.boxed(local_rows2), L("模型保存在 ~/.local/share/tarjuman/models。可在此下载、取消、重试、删除；仅下载所选模型所需文件。"))
         local_box.pack_start(ui.pad(self.local_status, 0, 2, 0, 2), False, False, 0)
-        self.local_health = ui.text("", 11, "tertiary", width_chars=60)
         local_box.pack_start(ui.pad(self.local_health, 0, 2, 0, 2), False, False, 0)
         local_box.pack_start(ui.pad(ui.text(L("模型管理"), 12, "secondary", bold=True, wrap=False), 4, 2, 0, 2), False, False, 0)
         local_box.pack_start(models_panel, False, False, 0)
@@ -1223,10 +1223,16 @@ class SettingsWindow(Gtk.Window):
 
     def _refresh_model_rows(self):
         from ..core.model_manager import model_status
-        if not hasattr(self, 'model_rows'):
+        if not hasattr(self, 'model_rows') or not hasattr(self, 'local_health'):
             return
-        mm = self.app.model_manager
-        states = mm.all_states()
+        if not self.get_visible() and not getattr(self, '_model_timer', None):
+            # still allow initial build; widget may not be visible yet
+            pass
+        try:
+            mm = self.app.model_manager
+            states = mm.all_states()
+        except Exception:
+            return
         active = False
         for mid, row in self.model_rows.items():
             st = states.get(mid)
@@ -1281,7 +1287,8 @@ class SettingsWindow(Gtk.Window):
                 row['bar'].set_visible(False)
             row['detail'].set_text(detail)
         ready = [mid for mid, row in self.model_rows.items() if model_status(row['spec'], states.get(mid)) == 'ready']
-        self.local_status.set_text(L('已安装模型：') + (', '.join(ready) if ready else L('无')))
+        if hasattr(self, 'local_status'):
+            self.local_status.set_text(L('已安装模型：') + (', '.join(ready) if ready else L('无')))
         # health / directions
         stt_ok = any(x in ready for x in ('small','base','medium'))
         mt_pairs = [x for x in ready if '-' in x]
@@ -1298,21 +1305,34 @@ class SettingsWindow(Gtk.Window):
             health.append(L('可用语言：') + ','.join(langs))
         self.local_health.set_text(' · '.join(health))
         if active and not getattr(self, '_model_timer', None):
-            self._model_timer = GLib.timeout_add(800, self._tick_model_rows)
+            self._model_timer = GLib.timeout_add(1000, self._tick_model_rows)
         elif not active and getattr(self, '_model_timer', None):
             GLib.source_remove(self._model_timer)
             self._model_timer = None
 
     def _tick_model_rows(self):
+        if not getattr(self, 'model_rows', None):
+            self._model_timer = None
+            return False
+        try:
+            if not self.get_mapped() and not self.get_visible():
+                # keep timer id but don't touch too often; stop if destroyed
+                pass
+        except Exception:
+            self._model_timer = None
+            return False
         self._refresh_model_rows()
-        GLib.timeout_add(1000, self._tick_model_rows)
         # keep ticking while active
         from ..core.model_manager import model_status
-        states = self.app.model_manager.all_states()
-        active = any(model_status(self.model_rows[m]['spec'], states.get(m)) in ('downloading','converting') for m in self.model_rows)
+        try:
+            states = self.app.model_manager.all_states()
+            active = any(model_status(self.model_rows[m]['spec'], states.get(m)) in ('downloading', 'converting') for m in self.model_rows)
+        except Exception:
+            active = False
         if not active:
             self._model_timer = None
             return False
+        return True
         return True
 
     def _model_rows(self) -> list:
