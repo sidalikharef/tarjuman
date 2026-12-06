@@ -127,5 +127,60 @@ class JobOut(BaseModel):
     updated_at: datetime
 
 
+class RegisterRequest(BaseModel):
+    email: str
+    password: str = Field(min_length=8, max_length=200)
+    name: str = ""
+    workspace_name: str = "My Workspace"
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+    workspace_slug: str | None = None
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+    workspace_id: str
+    user_id: str
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str
+
+
+class LogoutRequest(BaseModel):
+    refresh_token: str
+
+
+class UserOut(BaseModel):
+    id: str
+    email: str
+    name: str
+    email_verified: bool
+    is_active: bool
+
+
+class APIKeyCreateRequest(BaseModel):
+    name: str = "default"
+    scopes: str = "*"
+
+
+class APIKeyOut(BaseModel):
+    id: str
+    name: str
+    scopes: str
+    active: bool
+    created_at: datetime
+    last_used_at: datetime | None = None
+
+
+class APIKeyCreatedResponse(APIKeyOut):
+    key: str
+
+
 class APIError(BaseModel):
     error: dict[str, Any]

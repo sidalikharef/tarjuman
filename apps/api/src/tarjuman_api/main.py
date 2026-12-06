@@ -3,6 +3,11 @@ from __future__ import annotations
 import json
 import time
 import uuid
+import secrets
+import hashlib
+from datetime import datetime, timedelta, timezone
+import secrets
+import hashlib
 from pathlib import Path
 from typing import Any
 
@@ -13,22 +18,31 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import __version__
-from .auth import Principal, ensure_default_workspace, get_principal
+from .auth import Principal, create_access_token, create_api_key, ensure_default_workspace, ensure_workspace, get_principal, hash_password, issue_refresh_token, revoke_refresh_token, rotate_refresh_token, verify_password
 from .db import Base, engine, get_db
-from .models import Meeting, MeetingNote, ProcessingJob, Recording, TranscriptSegment, Translation
+from .models import APIKey, AuthAuditEvent, EmailVerificationToken, Meeting, MeetingNote, PasswordResetToken, ProcessingJob, Recording, RefreshToken, TranscriptSegment, Translation, User, Workspace, WorkspaceMember
 from .schemas import (
+    APIKeyCreateRequest,
+    APIKeyCreatedResponse,
+    APIKeyOut,
     HealthResponse,
     JobOut,
+    LoginRequest,
+    LogoutRequest,
     MeetingCreate,
     MeetingOut,
     MeetingUpdate,
     NoteOut,
+    RefreshRequest,
+    RegisterRequest,
     SegmentOut,
     SummarizeRequest,
     SummarizeResponse,
+    TokenResponse,
     TranscribeResponse,
     TranslateRequest,
     TranslateResponse,
+    UserOut,
 )
 from .services import LANGUAGES, list_models, local_transcribe, local_translate, make_job, summarize_text
 from .settings import settings
@@ -101,6 +115,123 @@ def _meeting_out(m: Meeting) -> MeetingOut:
     )
 
 
+
+
+def _audit(db: Session, *, event_type: str, workspace_id: str | None, user_id: str | None, ip: str, detail: dict[str, Any] | None = None) -> None:
+    db.add(AuthAuditEvent(workspace_id=workspace_id, user_id=user_id, event_type=event_type, ip=ip, detail=detail or {}))
+
+
+def _hash(raw: str) -> str:
+    return hashlib.sha256(raw.encode('utf-8')).hexdigest()
+
+
+@app.post('/v1/auth/register')
+def register(req: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+    email = req.email.strip().lower()
+    existing = db.scalar(select(User).where(User.email == email))
+    if existing:
+        raise HTTPException(status_code=409, detail='Email already registered')
+    slug = (req.workspace_name or 'workspace').strip().lower().replace(' ', '-')[:80] or f'ws-{secrets.token_hex(3)}'
+    base = slug
+    i = 1
+    from .models import Workspace
+    while db.scalar(select(Workspace).where(Workspace.slug == slug)):
+        i += 1
+        slug = f"{base}-{i}"
+    ws = ensure_workspace(db, slug=slug, name=req.workspace_name or 'My Workspace')
+    user = User(email=email, name=req.name or email.split('@')[0], password_hash=hash_password(req.password), email_verified=False, is_active=True)
+    db.add(user)
+    db.flush()
+    db.add(WorkspaceMember(workspace_id=ws.id, user_id=user.id, role='owner'))
+    verify_raw = 'tjv_' + secrets.token_urlsafe(32)
+    db.add(EmailVerificationToken(user_id=user.id, token_hash=_hash(verify_raw), expires_at=datetime.now(timezone.utc)+timedelta(hours=24)))
+    _audit(db, event_type='register', workspace_id=ws.id, user_id=user.id, ip=request.client.host if request.client else '', detail={'email': email})
+    db.commit()
+    access = create_access_token(user_id=user.id, workspace_id=ws.id, role='owner')
+    refresh = issue_refresh_token(db, user_id=user.id, workspace_id=ws.id)
+    return {'user': UserOut(id=user.id, email=user.email, name=user.name, email_verified=user.email_verified, is_active=user.is_active).model_dump(), 'tokens': TokenResponse(access_token=access, refresh_token=refresh, workspace_id=ws.id, user_id=user.id).model_dump(), 'verification_token_dev': verify_raw}
+
+
+@app.post('/v1/auth/verify-email')
+def verify_email(token: str, db: Session = Depends(get_db)):
+    row = db.scalar(select(EmailVerificationToken).where(EmailVerificationToken.token_hash == _hash(token)))
+    if not row or row.used_at or (row.expires_at if row.expires_at.tzinfo else row.expires_at.replace(tzinfo=timezone.utc)) < datetime.now(timezone.utc):
+        raise HTTPException(status_code=400, detail='Invalid verification token')
+    user = db.get(User, row.user_id)
+    if not user:
+        raise HTTPException(status_code=400, detail='Invalid verification token')
+    user.email_verified = True
+    row.used_at = datetime.now(timezone.utc)
+    db.add(user); db.add(row); db.commit()
+    return {'ok': True}
+
+
+@app.post('/v1/auth/login', response_model=TokenResponse)
+def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    email = req.email.strip().lower()
+    user = db.scalar(select(User).where(User.email == email, User.is_active.is_(True)))
+    if not user or not verify_password(user.password_hash, req.password):
+        raise HTTPException(status_code=401, detail='Invalid credentials')
+    q = select(WorkspaceMember).where(WorkspaceMember.user_id == user.id)
+    if req.workspace_slug:
+        from .models import Workspace
+        ws = db.scalar(select(Workspace).where(Workspace.slug == req.workspace_slug))
+        if not ws:
+            raise HTTPException(status_code=404, detail='Workspace not found')
+        q = q.where(WorkspaceMember.workspace_id == ws.id)
+    member = db.scalar(q.order_by(WorkspaceMember.created_at.asc()))
+    if not member:
+        raise HTTPException(status_code=403, detail='No workspace membership')
+    _audit(db, event_type='login', workspace_id=member.workspace_id, user_id=user.id, ip=request.client.host if request.client else '', detail={})
+    db.commit()
+    return TokenResponse(access_token=create_access_token(user_id=user.id, workspace_id=member.workspace_id, role=member.role), refresh_token=issue_refresh_token(db, user_id=user.id, workspace_id=member.workspace_id), workspace_id=member.workspace_id, user_id=user.id)
+
+
+@app.post('/v1/auth/refresh', response_model=TokenResponse)
+def refresh(req: RefreshRequest, db: Session = Depends(get_db)):
+    new_raw, row = rotate_refresh_token(db, req.refresh_token)
+    member = db.scalar(select(WorkspaceMember).where(WorkspaceMember.user_id == row.user_id, WorkspaceMember.workspace_id == row.workspace_id))
+    if not member:
+        raise HTTPException(status_code=401, detail='Invalid refresh token')
+    return TokenResponse(access_token=create_access_token(user_id=row.user_id, workspace_id=row.workspace_id, role=member.role), refresh_token=new_raw, workspace_id=row.workspace_id, user_id=row.user_id)
+
+
+@app.post('/v1/auth/logout')
+def logout(req: LogoutRequest, db: Session = Depends(get_db)):
+    revoke_refresh_token(db, req.refresh_token)
+    return {'ok': True}
+
+
+@app.get('/v1/auth/me')
+def me(principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    if not principal.user_id:
+        return {'user': None, 'workspace_id': principal.workspace_id, 'role': principal.role, 'api_key_id': principal.api_key_id}
+    user = db.get(User, principal.user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail='User not found')
+    return {'user': UserOut(id=user.id, email=user.email, name=user.name, email_verified=user.email_verified, is_active=user.is_active).model_dump(), 'workspace_id': principal.workspace_id, 'role': principal.role}
+
+
+@app.post('/v1/api-keys', response_model=APIKeyCreatedResponse)
+def create_key(req: APIKeyCreateRequest, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    raw, row = create_api_key(db, workspace_id=principal.workspace_id, created_by=principal.user_id, name=req.name, scopes=req.scopes)
+    return APIKeyCreatedResponse(id=row.id, name=row.name, scopes=row.scopes, active=row.active, created_at=row.created_at, last_used_at=row.last_used_at, key=raw)
+
+
+@app.get('/v1/api-keys', response_model=list[APIKeyOut])
+def list_keys(principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    rows = db.scalars(select(APIKey).where(APIKey.workspace_id == principal.workspace_id).order_by(APIKey.created_at.desc())).all()
+    return [APIKeyOut(id=r.id, name=r.name, scopes=r.scopes, active=r.active, created_at=r.created_at, last_used_at=r.last_used_at) for r in rows]
+
+
+@app.delete('/v1/api-keys/{key_id}')
+def revoke_key(key_id: str, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    row = db.scalar(select(APIKey).where(APIKey.id == key_id, APIKey.workspace_id == principal.workspace_id))
+    if not row:
+        raise HTTPException(status_code=404, detail='API key not found')
+    row.active = False
+    db.add(row); db.commit()
+    return {'ok': True}
 @app.get("/health", response_model=HealthResponse)
 def health() -> HealthResponse:
     return HealthResponse(ok=True, service="tarjuman-api", version=__version__)

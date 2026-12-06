@@ -1,3 +1,5 @@
+from pydantic import field_validator, model_validator
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,8 +21,24 @@ class Settings(BaseSettings):
     storage_secure: bool = False
     auth_mode: str = "dev"
     default_workspace: str = "default"
+    jwt_secret: str = "dev-only-change-me-jwt-secret-0123456789abcdef"
+    access_token_minutes: int = 30
+    refresh_token_days: int = 14
     rate_limit_per_minute: int = 120
     request_timeout_seconds: int = 60
+
+    @field_validator("jwt_secret")
+    @classmethod
+    def _validate_jwt_secret(cls, v: str, info) -> str:
+        if len(v.encode("utf-8")) < 32:
+            raise ValueError("JWT secret must be at least 32 bytes; set TARJUMAN_API_JWT_SECRET")
+        return v
+
+    @model_validator(mode="after")
+    def _require_production_secret(self):
+        if self.env == "production" and "dev-only" in self.jwt_secret:
+            raise ValueError("TARJUMAN_API_JWT_SECRET must be set in production")
+        return self
 
 
 settings = Settings()
