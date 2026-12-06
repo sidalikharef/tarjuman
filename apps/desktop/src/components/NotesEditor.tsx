@@ -1,0 +1,46 @@
+import { useEffect } from "react";
+import { EditorContent, useEditor } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import Placeholder from "@tiptap/extension-placeholder";
+import { Button } from "@tarjuman/ui";
+
+type Props = {
+  value: string;
+  onChange: (md: string) => void;
+  onSave: () => void;
+  saving?: boolean;
+};
+
+export function NotesEditor({ value, onChange, onSave, saving }: Props) {
+  const editor = useEditor({
+    extensions: [StarterKit, Placeholder.configure({ placeholder: "AI notes will appear here. You can edit them..." })],
+    content: value || "",
+    editorProps: {
+      attributes: { class: "prose prose-invert max-w-none min-h-[320px] px-4 py-3 text-sm leading-6 focus:outline-none" },
+    },
+    onUpdate: ({ editor: e }) => onChange(e.getText({ blockSeparator: "\n\n" })),
+  });
+
+  useEffect(() => {
+    if (!editor) return;
+    const current = editor.getText({ blockSeparator: "\n\n" });
+    if ((value || "") !== current) {
+      editor.commands.setContent(value || "", false);
+    }
+  }, [value, editor]);
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex items-center gap-2 border-b px-3 py-2">
+        <Button size="sm" variant="secondary" onClick={() => editor?.chain().focus().toggleBold().run()}>Bold</Button>
+        <Button size="sm" variant="secondary" onClick={() => editor?.chain().focus().toggleBulletList().run()}>Bullets</Button>
+        <Button size="sm" variant="secondary" onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}>Heading</Button>
+        <div className="ml-auto" />
+        <Button size="sm" onClick={onSave} disabled={!!saving}>{saving ? "Saving..." : "Save notes"}</Button>
+      </div>
+      <div className="flex-1 overflow-auto bg-card/20">
+        <EditorContent editor={editor} />
+      </div>
+    </div>
+  );
+}

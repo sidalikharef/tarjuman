@@ -96,7 +96,6 @@ class Engine:
             import re
             default = default_source()
             text = sources_text()
-            # Parse pactl list sources blocks minimally
             blocks = re.split(r"\nSource #", "\n" + text)
             for b in blocks:
                 if not b.strip():
@@ -111,7 +110,6 @@ class Engine:
                     system.append({"id": name, "name": f"System audio ({desc})", "isDefault": False})
                 else:
                     mics.append({"id": name, "name": desc, "isDefault": bool(default and name == default)})
-            # also add sink monitors via pactl list sinks
             try:
                 import subprocess, os
                 sinks = subprocess.run(["pactl", "list", "sinks"], env={**os.environ, "LC_ALL":"C"}, capture_output=True, text=True, timeout=3).stdout
@@ -146,7 +144,6 @@ class Engine:
 
     def providers_status(self) -> list[dict[str, Any]]:
         providers = []
-        # Local STT
         try:
             stt = getattr(self.controller, "local_stt", None)
             ready = bool(getattr(stt, "stt_ready", False))
@@ -161,7 +158,6 @@ class Engine:
             })
         except Exception as e:
             providers.append({"id":"local-whisper","name":"Local Whisper","kind":"local","configured":False,"available":False,"note":str(e)})
-        # Local translation
         try:
             mt = getattr(self.controller, "local_mt", None)
             ready = bool(getattr(mt, "available", False))
@@ -176,7 +172,6 @@ class Engine:
             })
         except Exception as e:
             providers.append({"id":"local-translation","name":"Local Translation","kind":"local","configured":False,"available":False,"note":str(e)})
-        # Cloud Ling
         try:
             key = self.controller.key
             configured = bool(key and key.has())
@@ -228,10 +223,8 @@ class Engine:
         s = self.store.get(sid)
         if s is None:
             raise KeyError("meeting not found")
-        # Use real notes engine when available; fallback to honest transcript summary.
         try:
             self.controller.notes.generate(sid)
-            # give background worker a moment? no; return accepted status
             return {"ok": True, "started": True}
         except Exception as e:
             Log.d(f"notes_generate fallback: {e}")
@@ -243,6 +236,28 @@ class Engine:
         _event("notes.updated", {"meetingId": sid})
         notes = self.store.get(sid).notes
         return {"ok": True, "summary": notes.summary if notes else summary}
+
+    def notes_update(self, params: dict[str, Any]) -> dict[str, Any]:
+        sid = str((params or {}).get("meetingId") or (params or {}).get("id") or "")
+        if not sid:
+            raise ValueError("meetingId is required")
+        s = self.store.get(sid)
+        if s is None:
+            raise KeyError("meeting not found")
+        md = str((params or {}).get("md") or "")
+        summary = str((params or {}).get("summary") or "").strip()
+        title = (params or {}).get("title")
+        self.store.update_notes(sid, title=title, summary=summary or (s.notes.summary if s.notes else ""), md=md)
+        _event("notes.updated", {"meetingId": sid})
+        return {"ok": True}
+
+    def audio_path(self, params: dict[str, Any]) -> dict[str, Any]:
+        sid = str((params or {}).get("meetingId") or (params or {}).get("id") or "")
+        s = self.store.get(sid)
+        if s is None:
+            raise KeyError("meeting not found")
+        path = self.store.audio_path(sid)
+        return {"meetingId": sid, "path": path, "hasAudio": bool(getattr(s, "hasAudio", False) and path and os.path.exists(path))}
 
     def meetings_list(self, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         params = params or {}
@@ -480,6 +495,8 @@ class Engine:
             "audio.devices": lambda p: self.audio_devices(),
             "audio.status": lambda p: self.audio_status(),
             "notes.generate": lambda p: self.notes_generate(p),
+            "notes.update": lambda p: self.notes_update(p),
+            "audio.path": lambda p: self.audio_path(p),
             "meetings.list": lambda p: self.meetings_list(p),
             "meetings.get": lambda p: self.meetings_get(p),
             "meetings.create": lambda p: self.meetings_create(p),
