@@ -81,11 +81,11 @@ export default function Home() {
               <div className="mx-auto text-xs text-[#8D8DA5]">Tarjuman Desktop</div>
             </div>
             <div className="relative">
-              <img src="/screenshots/web-home.png" alt="Tarjuman desktop workspace preview" className="w-full block" />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0D0E19]/40 via-transparent to-transparent pointer-events-none" />
+              <img src="/screenshots/desktop-overview.png" alt="Tarjuman desktop workspace screenshot" className="w-full block" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0D0E19]/20 via-transparent to-transparent pointer-events-none" />
             </div>
           </div>
-          <p className="mt-3 text-center text-xs text-[#8D8DA5]">Screenshot of the Tarjuman web landing page (development build).</p>
+          <p className="mt-3 text-center text-xs text-[#8D8DA5]">Screenshot of the Tarjuman desktop workspace (development build).</p>
         </section>
 
         <section className="py-20 border-t border-[#2A2B42]">
