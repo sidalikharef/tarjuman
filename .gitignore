@@ -91,3 +91,5 @@ apps/mobile/.expo/
 apps/mobile/dist/
 apps/api/src/*.egg-info/
 apps/api/.pytest_cache/
+apps/api/tarjuman-api.db
+*.db
