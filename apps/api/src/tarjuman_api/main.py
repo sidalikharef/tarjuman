@@ -243,7 +243,7 @@ async def upload_audio(meeting_id: str, file: UploadFile = File(...), db: Sessio
         raise HTTPException(status_code=400, detail="Empty audio upload")
     name = file.filename or "audio.wav"
     key = f"meetings/{m.workspace_id}/{m.id}/{uuid.uuid4()}-{name}"
-    storage.put_bytes(key, data)
+    storage.put_bytes(key, data, file.content_type or 'application/octet-stream')
     rec = Recording(meeting_id=m.id, storage_key=key, filename=name, content_type=file.content_type or "application/octet-stream", size_bytes=len(data))
     db.add(rec)
     db.commit()
