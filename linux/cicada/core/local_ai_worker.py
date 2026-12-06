@@ -56,29 +56,50 @@ def run_stt():
 
 def run_translate():
     req = json.loads(sys.argv[2])
-    import ctranslate2, sentencepiece
     model_path = req["model"]
     text = req["text"]
     device = req.get("device", "cpu")
-    sp = sentencepiece.SentencePieceProcessor()
-    sp_path = os.path.join(model_path, "source.spm")
-    if not os.path.isfile(sp_path):
-        for name in ("sentencepiece.model", "spm.model", "source.model"):
-            cand = os.path.join(model_path, name)
-            if os.path.isfile(cand):
-                sp_path = cand
-                break
-    sp.load(sp_path)
-    tgt = None
-    tgt_path = os.path.join(model_path, "target.spm")
-    if os.path.isfile(tgt_path):
-        tgt = sentencepiece.SentencePieceProcessor(); tgt.load(tgt_path)
-    model = ctranslate2.Translator(model_path, device=device)
-    tokens = sp.encode(text, out_type=str)
-    result = model.translate_batch([tokens], beam_size=2, max_decoding_length=256)
-    hypo = result[0].hypotheses[0]
-    out = (tgt or sp).decode(hypo) if isinstance(hypo, list) else str(hypo).strip()
-    print(json.dumps({"ok": True, "text": out.strip()}))
+    # CT2 format
+    if os.path.isfile(os.path.join(model_path, "model.bin")) and (os.path.isfile(os.path.join(model_path, "shared_vocabulary.json")) or os.path.isfile(os.path.join(model_path, "shared_vocabulary.txt"))):
+        import ctranslate2, sentencepiece
+        sp = sentencepiece.SentencePieceProcessor()
+        sp_path = os.path.join(model_path, "source.spm")
+        if not os.path.isfile(sp_path):
+            for name in ("sentencepiece.model", "spm.model", "source.model"):
+                cand = os.path.join(model_path, name)
+                if os.path.isfile(cand):
+                    sp_path = cand
+                    break
+        sp.load(sp_path)
+        tgt = None
+        tgt_path = os.path.join(model_path, "target.spm")
+        if os.path.isfile(tgt_path):
+            tgt = sentencepiece.SentencePieceProcessor(); tgt.load(tgt_path)
+        model = ctranslate2.Translator(model_path, device=device)
+        tokens = sp.encode(text, out_type=str)
+        result = model.translate_batch([tokens], beam_size=2, max_decoding_length=256)
+        hypo = result[0].hypotheses[0]
+        out = (tgt or sp).decode(hypo) if isinstance(hypo, list) else str(hypo).strip()
+        print(json.dumps({"ok": True, "text": out.strip()}))
+        return
+    # Marian/HF format
+    from transformers import MarianMTModel, MarianTokenizer
+    tok = MarianTokenizer.from_pretrained(model_path, local_files_only=True)
+    model = MarianMTModel.from_pretrained(model_path, local_files_only=True)
+    dev = device
+    if dev == "cuda":
+        try:
+            import torch
+            if not torch.cuda.is_available():
+                dev = "cpu"
+        except Exception:
+            dev = "cpu"
+    model = model.to(dev)
+    batch = tok([text], return_tensors="pt", padding=True, truncation=True, max_length=512)
+    batch = {k: v.to(dev) for k, v in batch.items()}
+    gen = model.generate(**batch, max_new_tokens=256, num_beams=2)
+    out = tok.batch_decode(gen, skip_special_tokens=True)[0].strip()
+    print(json.dumps({"ok": True, "text": out}))
 
 
 if __name__ == "__main__":

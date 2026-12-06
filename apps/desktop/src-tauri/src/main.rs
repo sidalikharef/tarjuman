@@ -104,7 +104,28 @@ fn resolve_engine_src_from(candidates: Vec<PathBuf>, env_src: Option<String>) ->
 }
 
 fn python_bin() -> String {
-    std::env::var("TARJUMAN_PYTHON").unwrap_or_else(|_| "python3".into())
+    if let Ok(v) = std::env::var("TARJUMAN_PYTHON") {
+        if !v.trim().is_empty() { return v; }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        for base in [cwd.clone(), cwd.join("../.."), cwd.join("../../..")] {
+            let cand = base.join("linux/.venv-ai/bin/python");
+            if cand.is_file() { return cand.to_string_lossy().to_string(); }
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let mut cur = Some(dir.to_path_buf());
+            for _ in 0..8 {
+                if let Some(c) = cur {
+                    let cand = c.join("linux/.venv-ai/bin/python");
+                    if cand.is_file() { return cand.to_string_lossy().to_string(); }
+                    cur = c.parent().map(|p| p.to_path_buf());
+                }
+            }
+        }
+    }
+    "python3".into()
 }
 
 fn spawn_engine(app: &tauri::AppHandle, state: &EngineState) -> Result<(), String> {

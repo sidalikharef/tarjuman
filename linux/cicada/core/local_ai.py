@@ -98,6 +98,9 @@ class LocalTranslator:
 
     @property
     def available(self) -> bool:
+        # Prefer worker venv (has transformers/faster-whisper/ctranslate2).
+        if os.path.isfile(_venv_python()):
+            return True
         try:
             import ctranslate2, sentencepiece  # noqa: F401
             return True
@@ -180,6 +183,33 @@ class LocalTranslator:
                 self._models[pair] = ("hf", model, tok, dev)
             return self._models[pair]
 
+    def _translate_worker(self, pair: str, text: str) -> str | None:
+        from .model_manager import spec, installed
+        m = spec(pair)
+        if not m or not installed(m):
+            return None
+        req = {"model": m.path, "text": text, "device": self.device}
+        env = os.environ.copy()
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        env["PYTHONPATH"] = root + (":" + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+        py = _venv_python()
+        with self._lock:
+            p = subprocess.run([py, "-m", "cicada.core.local_ai_worker", "translate", json.dumps(req)],
+                               capture_output=True, text=True, env=env, cwd=root)
+        if p.returncode != 0:
+            Log.d("local translate worker failed: %s" % ((p.stderr or p.stdout or "").strip()[-400:] or p.returncode))
+            return None
+        try:
+            data = json.loads(p.stdout.strip().splitlines()[-1])
+        except Exception:
+            Log.d("local translate bad json")
+            return None
+        if not data.get("ok"):
+            Log.d("local translate error: %s" % data.get("error"))
+            return None
+        out = (data.get("text") or "").strip()
+        return out or None
+
     def translate(self, text: str, source: str, target: str) -> str | None:
         pairs = self._pair(source, target)
         if not pairs:
@@ -188,19 +218,34 @@ class LocalTranslator:
             return text if s == t else None
         out = text
         for pair in pairs:
-            kind, model, a, b = self._load(pair)
-            if kind == "ct2":
-                sp, tgt = a, b
-                tokens = sp.encode(out, out_type=str)
-                result = model.translate_batch([tokens], beam_size=2, max_decoding_length=256)
-                hypo = result[0].hypotheses[0]
-                out = (tgt or sp).decode(hypo) if isinstance(hypo, list) else str(hypo).strip()
+            # Use worker for HF/Marian models or when in-process deps unavailable.
+            worker_py = _venv_python()
+            from .model_manager import spec
+            m = spec(pair)
+            use_worker = bool(m and os.path.isfile(worker_py) and not self._is_ct2(m.path))
+            if use_worker:
+                translated = self._translate_worker(pair, out)
             else:
-                tok, dev = a, b
-                batch = tok([out], return_tensors="pt", padding=True, truncation=True, max_length=512)
-                batch = {k: v.to(dev) for k, v in batch.items()}
-                gen = model.generate(**batch, max_new_tokens=256, num_beams=2)
-                out = tok.batch_decode(gen, skip_special_tokens=True)[0].strip()
+                try:
+                    kind, model, a, b = self._load(pair)
+                except Exception:
+                    translated = self._translate_worker(pair, out)
+                else:
+                    if kind == "ct2":
+                        sp, tgt = a, b
+                        tokens = sp.encode(out, out_type=str)
+                        result = model.translate_batch([tokens], beam_size=2, max_decoding_length=256)
+                        hypo = result[0].hypotheses[0]
+                        translated = (tgt or sp).decode(hypo) if isinstance(hypo, list) else str(hypo).strip()
+                    else:
+                        tok, dev = a, b
+                        batch = tok([out], return_tensors="pt", padding=True, truncation=True, max_length=512)
+                        batch = {k: v.to(dev) for k, v in batch.items()}
+                        gen = model.generate(**batch, max_new_tokens=256, num_beams=2)
+                        translated = tok.batch_decode(gen, skip_special_tokens=True)[0].strip()
+            if not translated:
+                return None
+            out = translated
         return out.strip() or None
 
     def close(self):

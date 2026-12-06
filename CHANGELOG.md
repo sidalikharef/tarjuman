@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Wired desktop meeting start/pause/resume/stop to the real Cicada listen engine over JSON-RPC (Pulse/PipeWire mic/system capture, real transcript/translation/recording finalization, engine events).
+- Added engine audio device enumeration and local AI worker fallback for Marian translation models via the Linux AI venv.
+- Desktop meeting view now shows live engine status/level, source selection, and transcript/translation refresh from real engine events.
+
 - Started Phase 5 monorepo migration on `feat/modern-monorepo` (Turborepo/pnpm scaffold, shared TS packages, Next.js web shell, Tauri desktop shell).
 - Added headless Python engine JSON-RPC sidecar foundation (`apps/engine`) reusing existing `linux/cicada/core` with contract tests.
 - Preserved existing Linux GTK app and native platform directories; no data migration or destructive moves.

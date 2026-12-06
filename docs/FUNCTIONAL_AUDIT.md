@@ -62,6 +62,15 @@ cd linux && PYTHONPATH=. DISPLAY=:0 timeout 20 python3 - <<'PY' ... Gtk smoke ha
 cd linux && PYTHONPATH=. timeout 15 python3 -m cicada.app  # real launch smoke
 ```
 
+## Phase 5.3 real engine increment (this pass)
+
+- **Verified**: `pnpm --filter @tarjuman/desktop typecheck` PASS; `pnpm --filter @tarjuman/desktop build` PASS; `pnpm --filter @tarjuman/web typecheck` PASS; `pnpm --filter @tarjuman/web build` PASS; `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml` PASS (2 tests); `python3 -m py_compile` on changed engine modules PASS; `PYTHONPATH=apps/engine/src:linux python3 -m pytest -q apps/engine/tests/test_engine_contract.py` PASS (1 test); full `python3 -m pytest -q` PASS (`399 passed, 74 warnings`).
+- **Real engine smoke (local, JSON-RPC, isolated CICADA_HOME)**: `engine.health` OK; `audio.devices` returned real PipeWire/Pulse devices (2 microphones, 2 system-audio monitors). `meetings.create -> meetings.start(sourceKind=file, deterministic WAV) -> auto-finalize` produced real transcript + translation, real `audio.level`/`meeting.duration`/`meeting.state`/`recording.finalized` events, saved `system.m4a`, no duplicate meeting created.
+- **Real local AI path**: local Whisper STT and local Marian translation executed through Linux AI venv worker (`en -> it` returned `Ciao, come stai?`; file-run transcript translated to Italian). This is actual local inference, not mock data.
+- **Lifecycle/error checks (isolated)**: pause/resume RPC path works on active session; missing audio file returns `FileNotFoundError` (no fake success); after source error/start failure session remains recoverable and next meeting can start; interrupted recording is recovered as `interrupted` on next engine init; microphone capture smoke started and stopped cleanly (`hasAudio=True`, duration recorded).
+- **Native desktop smoke**: `timeout 45 pnpm dev:desktop` launched Vite + Tauri + Python sidecar (`python3 -m tarjuman_engine.main`) and window process started; no interactive GUI assertions captured in this non-interactive run.
+- **Still unverified/partial**: real interactive Tauri GUI flow (create/start/speak/see live transcript/stop in window), system-audio loopback capture in a live session, WaveSurfer playback/seek sync, full notes generation UI, exports via native dialog/PDF Unicode, packaging, i18n/RTL/mobile polish, and full 20-point manual checklist.
+
 ## Phase 5 migration audit (started)
 
 | Area | Status | Notes | Verification |

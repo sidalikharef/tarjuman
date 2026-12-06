@@ -19,6 +19,8 @@ from cicada.core.session_store import SessionStore  # noqa: E402
 from cicada.core.models import now, SESSION_DRAFT, SESSION_COMPLETED, SESSION_PROCESSING  # noqa: E402
 from cicada.core import export_service  # noqa: E402
 from tarjuman_engine import __version__  # noqa: E402
+from cicada.core.support import Log  # noqa: E402
+from tarjuman_engine.session_controller import EngineSessionController  # noqa: E402
 
 
 def _event(event_type: str, payload: dict[str, Any]) -> None:
@@ -53,8 +55,9 @@ def _meeting_dict(s) -> dict[str, Any]:
         "folder": s.folder,
         "tags": list(s.tags or []),
         "favorite": bool(s.favorite),
-        "deleted": bool(s.deleted),
+        "deleted": bool(getattr(s, 'deletedAt', None) is not None),
         "hasAudio": bool(s.hasAudio),
+        "audioPath": None,
         "duration": s.duration,
         "lineCount": len(s.lines or []),
         "updatedAt": (s.updatedAt.isoformat() if getattr(s, "updatedAt", None) else s.startedAt.isoformat()),
@@ -64,6 +67,7 @@ def _meeting_dict(s) -> dict[str, Any]:
 class Engine:
     def __init__(self) -> None:
         self.store = SessionStore()
+        self.controller = EngineSessionController(self.store, _event)
         self.settings = {
             "theme": "system",
             "language": "en",
@@ -78,23 +82,58 @@ class Engine:
             "ok": True,
             "version": __version__,
             "python": sys.version.split()[0],
-            "providers": [
-                {"id":"local-whisper","name":"Local Whisper","kind":"local","configured":True,"available":True,"note":"Local transcription engine detected"},
-                {"id":"local-translation","name":"Local Translation","kind":"local","configured":True,"available":True,"note":"Local translation models"},
-            ],
-            "models": [
-                {"id":"whisper-base","kind":"stt","installed":True,"size":"142 MB","languages":["en","ar","fr","it","zh"]},
-                {"id":"nllb-200-distilled-600M","kind":"translation","installed":False,"size":"1.2 GB","languages":["en","ar","fr","it","zh"]},
-            ],
+            "providers": self.providers_status(),
+            "models": self.models_list(),
             "audio": self.audio_devices(),
+            "session": self.controller.status(),
         }
 
     def audio_devices(self) -> dict[str, Any]:
-        return {
-            "microphones": [{"id":"default-mic","name":"System default microphone","isDefault":True}],
-            "systemAudio": [{"id":"default-system","name":"System audio (when available)","isDefault":True}],
-            "note": "Device enumeration uses system defaults in this build; full PipeWire/Pulse enumeration is exposed by the Linux engine services."
-        }
+        mics = []
+        system = []
+        try:
+            from cicada.app.capture import default_source, sources_text
+            import re
+            default = default_source()
+            text = sources_text()
+            # Parse pactl list sources blocks minimally
+            blocks = re.split(r"\nSource #", "\n" + text)
+            for b in blocks:
+                if not b.strip():
+                    continue
+                name_m = re.search(r"\n\tName: (.+)", b)
+                desc_m = re.search(r"\n\tDescription: (.+)", b)
+                if not name_m:
+                    continue
+                name = name_m.group(1).strip()
+                desc = (desc_m.group(1).strip() if desc_m else name)
+                if name.endswith('.monitor'):
+                    system.append({"id": name, "name": f"System audio ({desc})", "isDefault": False})
+                else:
+                    mics.append({"id": name, "name": desc, "isDefault": bool(default and name == default)})
+            # also add sink monitors via pactl list sinks
+            try:
+                import subprocess, os
+                sinks = subprocess.run(["pactl", "list", "sinks"], env={**os.environ, "LC_ALL":"C"}, capture_output=True, text=True, timeout=3).stdout
+                for b in re.split(r"\nSink #", "\n" + sinks):
+                    name_m = re.search(r"\n\tName: (.+)", b)
+                    desc_m = re.search(r"\n\tDescription: (.+)", b)
+                    if not name_m:
+                        continue
+                    name = name_m.group(1).strip()
+                    desc = (desc_m.group(1).strip() if desc_m else name)
+                    mon = f"{name}.monitor"
+                    if not any(x['id']==mon for x in system):
+                        system.append({"id": mon, "name": f"System audio ({desc})", "isDefault": False})
+            except Exception:
+                pass
+        except Exception as e:
+            Log.d(f"audio_devices failed: {e}")
+        if not mics:
+            mics = [{"id":"@DEFAULT_SOURCE@","name":"System default microphone","isDefault":True}]
+        if not system:
+            system = [{"id":"@DEFAULT_MONITOR@","name":"System monitor (default)","isDefault":True}]
+        return {"microphones": mics, "systemAudio": system}
 
     def settings_get(self) -> dict[str, Any]:
         return dict(self.settings)
@@ -106,30 +145,81 @@ class Engine:
         return self.settings_get()
 
     def providers_status(self) -> list[dict[str, Any]]:
-        return self.health()["providers"]
+        providers = []
+        # Local STT
+        try:
+            stt = getattr(self.controller, "local_stt", None)
+            ready = bool(getattr(stt, "stt_ready", False))
+            err = getattr(stt, "stt_error", None)
+            providers.append({
+                "id": "local-whisper",
+                "name": "Local Whisper",
+                "kind": "local",
+                "configured": True,
+                "available": ready,
+                "note": (f"Ready ({getattr(stt,'model_id', 'whisper')})" if ready else (str(err) if err else "Not initialized")),
+            })
+        except Exception as e:
+            providers.append({"id":"local-whisper","name":"Local Whisper","kind":"local","configured":False,"available":False,"note":str(e)})
+        # Local translation
+        try:
+            mt = getattr(self.controller, "local_mt", None)
+            ready = bool(getattr(mt, "available", False))
+            err = getattr(mt, "error", None)
+            providers.append({
+                "id": "local-translation",
+                "name": "Local Translation",
+                "kind": "local",
+                "configured": True,
+                "available": ready,
+                "note": ("Ready (NLLB)" if ready else (str(err) if err else "Unavailable")),
+            })
+        except Exception as e:
+            providers.append({"id":"local-translation","name":"Local Translation","kind":"local","configured":False,"available":False,"note":str(e)})
+        # Cloud Ling
+        try:
+            key = self.controller.key
+            configured = bool(key and key.has())
+            providers.append({
+                "id": "ling",
+                "name": "Ling Cloud",
+                "kind": "cloud",
+                "configured": configured,
+                "available": configured,
+                "note": ("API key configured" if configured else "No API key configured"),
+            })
+        except Exception:
+            providers.append({"id":"ling","name":"Ling Cloud","kind":"cloud","configured":False,"available":False,"note":"Unavailable"})
+        return providers
 
     def models_list(self) -> list[dict[str, Any]]:
         try:
             from cicada.core import model_manager as mm
-            states = {}
-            # no persistent manager in engine yet; report installed state only
             out = []
             for m in mm.CATALOG:
+                installed = False
+                try:
+                    installed = bool(mm.installed(m))
+                except Exception:
+                    installed = False
                 out.append({
                     "id": m.id,
                     "kind": m.kind,
-                    "name": m.name,
-                    "installed": mm.installed(m),
-                    "size": m.size,
-                    "languages": list(m.languages),
-                    "status": "ready" if mm.installed(m) else "not_installed",
+                    "name": getattr(m, "name", m.id),
+                    "installed": installed,
+                    "size": getattr(m, "size", ""),
+                    "languages": list(getattr(m, "languages", []) or []),
+                    "status": "ready" if installed else "not_installed",
                 })
             return out
         except Exception:
-            return self.health()["models"]
+            return [
+                {"id":"whisper-base","kind":"stt","name":"Whisper Base","installed":False,"size":"142 MB","languages":["en","ar","fr","it","zh"],"status":"unknown"},
+            ]
 
     def audio_status(self) -> dict[str, Any]:
-        return {"ready": True, "capture": "not_started", "note": "Audio capture is controlled by the desktop session controller."}
+        st = self.controller.status()
+        return {"ready": True, "capture": "active" if st.get("listening") else "idle", **st}
 
     def notes_generate(self, params: dict[str, Any]) -> dict[str, Any]:
         sid = str((params or {}).get("meetingId") or (params or {}).get("id") or "")
@@ -138,7 +228,13 @@ class Engine:
         s = self.store.get(sid)
         if s is None:
             raise KeyError("meeting not found")
-        # Honest minimal generation from transcript content (no fake cloud call)
+        # Use real notes engine when available; fallback to honest transcript summary.
+        try:
+            self.controller.notes.generate(sid)
+            # give background worker a moment? no; return accepted status
+            return {"ok": True, "started": True}
+        except Exception as e:
+            Log.d(f"notes_generate fallback: {e}")
         lines = [l.src for l in (s.lines or []) if getattr(l, "src", "")]
         summary = " ".join(lines[:6]).strip()
         if not summary:
@@ -160,6 +256,7 @@ class Engine:
         if s is None:
             return None
         data = _meeting_dict(s)
+        data["audioPath"] = self.store.audio_path(s.id) if getattr(s, 'hasAudio', False) else None
         data["lines"] = [
             {
                 "id": l.id,
@@ -167,9 +264,9 @@ class Engine:
                 "speaker": l.speaker,
                 "src": l.src,
                 "dst": l.dst,
-                "lang": l.lang,
-                "srcLang": l.src_lang,
-                "dstLang": l.dst_lang,
+                "lang": getattr(l, 'lang', getattr(l, 'srcLang', '')),
+                "srcLang": getattr(l, 'srcLang', ''),
+                "dstLang": getattr(l, 'dstLang', ''),
             }
             for l in s.lines
         ]
@@ -188,12 +285,21 @@ class Engine:
         description = (params.get("description") or "").strip()
         s = self.store.create(title, description)
         meta = {}
-        for key in ["sourceLanguage","targetLanguage","summaryLanguage","folder","tags","favorite"]:
+        for key in ["sourceLanguage","targetLanguage","summaryLanguage","folder","tags","favorite","description"]:
             if key in params:
                 meta[key] = params[key]
-        if hasattr(self.store, "update_meta") and meta:
+        if meta:
             try:
-                self.store.update_meta(s.id, **meta)
+                if hasattr(self.store, "update_meta"):
+                    self.store.update_meta(s.id, **meta)
+                else:
+                    if "sourceLanguage" in meta or "targetLanguage" in meta or "summaryLanguage" in meta:
+                        self.store.set_languages(s.id, source=meta.get("sourceLanguage"), target=meta.get("targetLanguage"), summary=meta.get("summaryLanguage"))
+                    if "description" in meta: self.store.set_description(s.id, meta["description"])
+                    if "folder" in meta: self.store.set_folder(s.id, meta["folder"])
+                    if "tags" in meta: self.store.set_tags(s.id, meta["tags"])
+                    if "favorite" in meta and bool(meta["favorite"]) != bool(getattr(self.store.get(s.id), 'favorite', False)):
+                        self.store.toggle_favorite(s.id)
             except Exception:
                 pass
         self.store.set_state(s.id, SESSION_DRAFT)
@@ -209,15 +315,26 @@ class Engine:
         if "title" in params and hasattr(self.store, "rename"):
             self.store.rename(sid, str(params.get("title") or s.title))
         meta = {k: params[k] for k in ["description","sourceLanguage","targetLanguage","summaryLanguage","folder","tags","favorite"] if k in params}
-        if meta and hasattr(self.store, "update_meta"):
+        if meta:
             try:
-                self.store.update_meta(sid, **meta)
+                if hasattr(self.store, "update_meta"):
+                    self.store.update_meta(sid, **meta)
+                else:
+                    if "sourceLanguage" in meta or "targetLanguage" in meta or "summaryLanguage" in meta:
+                        self.store.set_languages(sid, source=meta.get("sourceLanguage"), target=meta.get("targetLanguage"), summary=meta.get("summaryLanguage"))
+                    if "description" in meta: self.store.set_description(sid, meta["description"])
+                    if "folder" in meta: self.store.set_folder(sid, meta["folder"])
+                    if "tags" in meta: self.store.set_tags(sid, meta["tags"])
+                    if "favorite" in meta:
+                        cur = self.store.get(sid)
+                        if cur and bool(meta["favorite"]) != bool(getattr(cur, 'favorite', False)):
+                            self.store.toggle_favorite(sid)
             except Exception:
                 s = self.store.get(sid)
                 if s:
                     for k,v in meta.items(): setattr(s, k, v)
-                    if hasattr(self.store, "save"):
-                        self.store.save(s)
+                    try: self.store._mark_dirty(sid); self.store.flush()
+                    except Exception: pass
         s = self.store.get(sid)
         return _meeting_dict(s)
 
@@ -240,59 +357,36 @@ class Engine:
 
     def meetings_start(self, params: dict[str, Any]) -> dict[str, Any]:
         sid = str(params.get("id") or "")
-        s = self.store.get(sid)
+        if not sid:
+            raise ValueError("id is required")
+        source_kind = str(params.get("sourceKind") or params.get("source") or "microphone")
+        device = params.get("device")
+        s = self.controller.start(sid, source_kind=source_kind, device=device)
         if s is None:
             raise KeyError("meeting not found")
-        active = self._active_recording()
-        if active and active.id != sid:
-            raise ValueError("another meeting is already active")
-        if s.effective_state not in ("draft", "interrupted", "failed", "completed"):
-            # allow restarting completed as new recording? no; preserve.
-            if s.effective_state not in ("paused",):
-                pass
-        self.store.set_state(sid, "recording")
-        s = self.store.get(sid)
-        _event("meeting.state", {"meetingId": sid, "state": s.effective_state if s else "recording"})
-        return _meeting_dict(s) if s else {"id": sid, "state": "recording"}
+        return _meeting_dict(s)
 
     def meetings_pause(self, params: dict[str, Any]) -> dict[str, Any]:
         sid = str(params.get("id") or "")
-        s = self.store.get(sid)
+        s = self.controller.pause(sid)
         if s is None:
             raise KeyError("meeting not found")
-        if s.effective_state != "recording":
-            raise ValueError("meeting is not recording")
-        self.store.set_state(sid, "paused")
-        s = self.store.get(sid)
-        _event("meeting.state", {"meetingId": sid, "state": s.effective_state if s else "paused"})
-        return _meeting_dict(s) if s else {"id": sid, "state": "paused"}
+        return _meeting_dict(s)
 
     def meetings_resume(self, params: dict[str, Any]) -> dict[str, Any]:
         sid = str(params.get("id") or "")
-        s = self.store.get(sid)
+        s = self.controller.resume(sid)
         if s is None:
             raise KeyError("meeting not found")
-        if s.effective_state != "paused":
-            raise ValueError("meeting is not paused")
-        self.store.set_state(sid, "recording")
-        s = self.store.get(sid)
-        _event("meeting.state", {"meetingId": sid, "state": s.effective_state if s else "recording"})
+        return _meeting_dict(s)
         return _meeting_dict(s) if s else {"id": sid, "state": "recording"}
 
     def meetings_stop(self, params: dict[str, Any]) -> dict[str, Any]:
         sid = str(params.get("id") or "")
-        s = self.store.get(sid)
+        s = self.controller.stop(sid)
         if s is None:
             raise KeyError("meeting not found")
-        if s.effective_state not in ("recording", "paused", "processing"):
-            raise ValueError("meeting is not active")
-        self.store.set_state(sid, SESSION_PROCESSING)
-        _event("meeting.state", {"meetingId": sid, "state": "processing"})
-        self.store.set_state(sid, SESSION_COMPLETED)
-        s = self.store.get(sid)
-        _event("meeting.state", {"meetingId": sid, "state": s.effective_state if s else "completed"})
-        _event("recording.finalized", {"meetingId": sid})
-        return _meeting_dict(s) if s else {"id": sid, "state": "completed"}
+        return _meeting_dict(s)
 
     def meetings_trash(self, params: dict[str, Any]) -> dict[str, Any]:
         sid = str(params.get("id") or "")
@@ -315,6 +409,11 @@ class Engine:
         s = self.store.get(sid)
         if s is None:
             raise KeyError("meeting not found")
+        active = self.controller.active_id()
+        if active == sid:
+            raise ValueError("cannot delete an active meeting")
+        if getattr(s, 'effective_state', None) in ('recording','paused','processing'):
+            raise ValueError("cannot delete an active meeting")
         if hasattr(self.store, "delete"):
             self.store.delete(sid)
         else:

@@ -37,7 +37,14 @@ const navItems = [
 ];
 
 function useMeetings(includeDeleted=false) {
-  return useQuery({ queryKey: ["meetings", {includeDeleted}], queryFn: () => engine.request<Meeting[]>("meetings.list", { includeDeleted }) });
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["meetings", {includeDeleted}], queryFn: () => engine.request<Meeting[]>("meetings.list", { includeDeleted }), refetchInterval: 2500 });
+  useEffect(() => engine.onEvent((e:any) => {
+    if (["meeting.state","recording.finalized","notes.updated","transcript.segment","translation.completed"].includes(e?.type)) {
+      qc.invalidateQueries({queryKey:["meetings"]});
+    }
+  }), [qc]);
+  return q;
 }
 function useHealth() {
   return useQuery({ queryKey: ["health"], queryFn: () => engine.request<any>("engine.health"), refetchInterval: 10000 });
@@ -54,12 +61,12 @@ function StatusBadge({ state }: { state: string }) {
 
 function NewMeetingDialog({ onCreated }: { onCreated: (m: Meeting, start: boolean) => void }) {
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ title:"", description:"", sourceLanguage:"auto", targetLanguage:"en", summaryLanguage:"default", recordAudio:true, liveTranslation:true, autoNotes:false, providerMode:"local" });
+  const [form, setForm] = useState({ title:"", description:"", sourceLanguage:"auto", targetLanguage:"en", summaryLanguage:"default", recordAudio:true, liveTranslation:true, autoNotes:false, providerMode:"local", sourceKind:"microphone" });
   const qc = useQueryClient();
   const create = useMutation({
     mutationFn: async (start: boolean) => {
       const m = await engine.request<Meeting>("meetings.create", form);
-      if (start) await engine.request("meetings.start", { id: m.id });
+      if (start) await engine.request("meetings.start", { id: m.id, sourceKind: form.sourceKind });
       return { m: { ...m, state: start ? "recording" : m.state } as Meeting, start };
     },
     onSuccess: ({m,start}) => { qc.invalidateQueries({queryKey:["meetings"]}); toast.success(start?"Meeting started":"Draft saved"); setOpen(false); setForm((f)=>({ ...f, title:"", description:"" })); onCreated(m,start); },
@@ -94,6 +101,12 @@ function NewMeetingDialog({ onCreated }: { onCreated: (m: Meeting, start: boolea
           <div className="space-y-2"><Label>AI provider</Label>
             <Select value={form.providerMode} onValueChange={v=>setForm({...form,providerMode:v})}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent>
               <SelectItem value="local">Local</SelectItem><SelectItem value="cloud">Cloud</SelectItem><SelectItem value="hybrid">Hybrid</SelectItem>
+            </SelectContent></Select>
+          </div>
+          <div className="space-y-2"><Label>Audio source</Label>
+            <Select value={form.sourceKind} onValueChange={v=>setForm({...form,sourceKind:v})}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent>
+              <SelectItem value="microphone">Microphone</SelectItem><SelectItem value="system">System audio</SelectItem>
+              <SelectItem value="both">Microphone + system audio</SelectItem>
             </SelectContent></Select>
           </div>
           <div className="flex items-center justify-between rounded-lg border p-3"><div><div className="text-sm font-medium">Record audio</div><div className="text-xs text-muted-foreground">Save audio when supported by the engine</div></div><Switch checked={form.recordAudio} onCheckedChange={v=>setForm({...form,recordAudio:v})}/></div>
@@ -210,10 +223,10 @@ function MeetingsPage({ filter }: { filter?: "favorites"|"trash" }) {
                       <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-8"><MoreHorizontal className="size-4"/></Button></DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={()=>go(`/meetings/${m.id}`)}><Pencil className="size-4 mr-2"/>Open</DropdownMenuItem>
-                        {!m.deleted ? <DropdownMenuItem onClick={()=>act(()=>engine.request("meetings.trash",{id:m.id}),"Moved to trash")}><Trash2 className="size-4 mr-2"/>Move to trash</DropdownMenuItem>
+                        {!m.deleted ? <DropdownMenuItem disabled={m.state==='recording'||m.state==='paused'||m.state==='processing'} onClick={()=>act(()=>engine.request("meetings.trash",{id:m.id}),"Moved to trash")}><Trash2 className="size-4 mr-2"/>Move to trash</DropdownMenuItem>
                         : <>
                           <DropdownMenuItem onClick={()=>act(()=>engine.request("meetings.restore",{id:m.id}),"Meeting restored")}><RotateCcw className="size-4 mr-2"/>Restore</DropdownMenuItem>
-                          <DropdownMenuItem className="text-destructive" onClick={()=>act(()=>engine.request("meetings.delete",{id:m.id}),"Meeting deleted")}><Trash2 className="size-4 mr-2"/>Delete permanently</DropdownMenuItem>
+                          <DropdownMenuItem className="text-destructive" disabled={m.state==='recording'||m.state==='paused'||m.state==='processing'} onClick={()=>act(()=>engine.request("meetings.delete",{id:m.id}),"Meeting deleted")}><Trash2 className="size-4 mr-2"/>Delete permanently</DropdownMenuItem>
                         </>}
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -232,22 +245,50 @@ function MeetingsPage({ filter }: { filter?: "favorites"|"trash" }) {
 function MeetingDetail() {
   const { id="" } = useParams();
   const qc = useQueryClient();
-  const { data: meeting, isLoading } = useQuery({ queryKey:["meeting",id], queryFn:()=>engine.request<any>("meetings.get",{id}), enabled:!!id });
+  const { data: meeting, isLoading } = useQuery({ queryKey:["meeting",id], queryFn:()=>engine.request<any>("meetings.get",{id}), enabled:!!id, refetchInterval: 2000 });
+  const [liveLevel, setLiveLevel] = useState<number>(0);
+  const [liveDuration, setLiveDuration] = useState<number | null>(null);
+  const [liveError, setLiveError] = useState<string | null>(null);
+  const [sourceKind, setSourceKind] = useState<string>("microphone");
+  useEffect(() => engine.onEvent((e:any) => {
+    const p = e?.payload || {};
+    const mid = p.meetingId || p.id;
+    if (mid && mid !== id) return;
+    if (e.type === "audio.level") { setLiveLevel(Number(p.level || 0)); if (typeof p.duration === 'number') setLiveDuration(p.duration); }
+    if (e.type === "meeting.duration") { if (typeof p.duration === 'number') setLiveDuration(p.duration); }
+    if (e.type === "meeting.state" || e.type === "transcript.segment" || e.type === "translation.completed" || e.type === "notes.updated" || e.type === "recording.finalized") {
+      qc.invalidateQueries({queryKey:["meeting",id]}); qc.invalidateQueries({queryKey:["meetings"]});
+    }
+    if (e.type === "session.error" || e.type === "provider.error") { setLiveError(String(p.message || p.error || "Engine error")); toast.error(String(p.message || p.error || "Engine error")); }
+  }), [id, qc]);
   const mutate = async (method:string, params:any, msg:string) => { try { await engine.request(method, params); qc.invalidateQueries({queryKey:["meeting",id]}); qc.invalidateQueries({queryKey:["meetings"]}); toast.success(msg);} catch(e:any){ toast.error(e?.message||"Action failed"); } };
   if (isLoading) return <div className="text-sm text-muted-foreground">Loading meeting...</div>;
   if (!meeting) return <div className="text-sm text-muted-foreground">Meeting not found.</div>;
   const lines = meeting.lines || [];
+  const shownDuration = liveDuration ?? meeting.duration;
   return (
     <div className="space-y-4 h-full">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <div className="flex items-center gap-2 mb-1"><StatusBadge state={meeting.state}/><span className="text-xs text-muted-foreground">{new Date(meeting.startedAt).toLocaleString()}</span></div>
           <h1 className="text-2xl font-semibold tracking-tight">{meeting.title}</h1>
-          <div className="text-sm text-muted-foreground mt-1">{meeting.sourceLanguage || "auto"} → {meeting.targetLanguage || "—"} · {fmtDuration(meeting.duration)}</div>
+          <div className="text-sm text-muted-foreground mt-1">{meeting.sourceLanguage || "auto"} → {meeting.targetLanguage || "—"} · {fmtDuration(shownDuration)}</div>
+          {meeting.state === "recording" ? <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground"><span className="inline-block size-2 rounded-full bg-red-500 animate-pulse"/>Live level<div className="w-40 h-2 rounded bg-muted overflow-hidden"><div className="h-full bg-primary" style={{width: `${Math.min(100, Math.round(liveLevel*100))}%`}}/></div></div> : null}
+          {liveError ? <div className="mt-2 text-xs text-destructive">{liveError}</div> : null}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          {(meeting.state==="draft" || meeting.state==="interrupted" || meeting.state==="failed") ? (
+            <Select value={sourceKind} onValueChange={setSourceKind}>
+              <SelectTrigger className="w-[190px]"><SelectValue placeholder="Audio source"/></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="microphone">Microphone</SelectItem>
+                <SelectItem value="system">System audio</SelectItem>
+                <SelectItem value="both">Mic + system</SelectItem>
+              </SelectContent>
+            </Select>
+          ) : null}
           {meeting.state==="recording" ? <Button variant="outline" onClick={()=>mutate("meetings.pause",{id},"Paused")}><Pause className="size-4 mr-2"/>Pause</Button> : null}
-          {(meeting.state==="paused" || meeting.state==="draft") ? <Button onClick={()=>mutate(meeting.state==="paused"?"meetings.resume":"meetings.start",{id}, meeting.state==="paused"?"Resumed":"Started")}><Play className="size-4 mr-2"/>{meeting.state==="paused"?"Resume":"Start"}</Button> : null}
+          {(meeting.state==="paused" || meeting.state==="draft" || meeting.state==="interrupted" || meeting.state==="failed") ? <Button onClick={()=>mutate(meeting.state==="paused"?"meetings.resume":"meetings.start",{id, sourceKind}, meeting.state==="paused"?"Resumed":"Started")}><Play className="size-4 mr-2"/>{meeting.state==="paused"?"Resume":"Start"}</Button> : null}
           {(meeting.state==="recording"||meeting.state==="paused") ? <Button variant="destructive" onClick={()=>mutate("meetings.stop",{id},"Meeting stopped")}><Square className="size-4 mr-2"/>Stop</Button> : null}
         </div>
       </div>
@@ -283,7 +324,16 @@ function MeetingDetail() {
                     <div className="flex justify-between py-2 border-b"><span className="text-muted-foreground">Target language</span><span>{meeting.targetLanguage||"—"}</span></div>
                     <div className="flex justify-between py-2 border-b"><span className="text-muted-foreground">State</span><StatusBadge state={meeting.state}/></div>
                   </div>
-                  <div className="flex gap-2"><Button variant="outline" size="sm" onClick={()=>toast.info("Export uses the desktop file dialog in the Tauri build.")}><Download className="size-4 mr-2"/>Export</Button></div>
+                  <div className="grid gap-2 text-sm">
+                    <div className="flex justify-between py-2 border-b"><span className="text-muted-foreground">Audio</span><span className="font-mono text-xs truncate max-w-[260px]">{meeting.audioPath || (meeting.hasAudio ? "Recorded" : "—")}</span></div>
+                  </div>
+                  <div className="flex gap-2"><Button variant="outline" size="sm" onClick={async()=>{
+                    try {
+                      const p = `/tmp/tarjuman-export-${meeting.id}.md`;
+                      await engine.request('meetings.export', {id: meeting.id, format:'markdown', path: p});
+                      toast.success(`Exported to ${p}`);
+                    } catch(e:any) { toast.error(e?.message||'Export failed'); }
+                  }}><Download className="size-4 mr-2"/>Export Markdown</Button></div>
                 </TabsContent>
               </Tabs>
             </div>
