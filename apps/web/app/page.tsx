@@ -85,7 +85,7 @@ export default function Home() {
               <div className="absolute inset-0 bg-gradient-to-t from-[#0D0E19]/40 via-transparent to-transparent pointer-events-none" />
             </div>
           </div>
-          <p className="mt-3 text-center text-xs text-[#8D8DA5]">Real screenshot from the Tarjuman desktop workspace (development build).</p>
+          <p className="mt-3 text-center text-xs text-[#8D8DA5]">Screenshot of the Tarjuman web landing page (development build).</p>
         </section>
 
         <section className="py-20 border-t border-[#2A2B42]">
