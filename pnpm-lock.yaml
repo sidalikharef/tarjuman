@@ -378,6 +378,15 @@ importers:
         specifier: ^5.8.2
         version: 5.9.3
 
+  packages/sdk-js:
+    devDependencies:
+      '@tarjuman/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+
   packages/types:
     devDependencies:
       '@tarjuman/typescript-config':
