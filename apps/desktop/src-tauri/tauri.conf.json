@@ -25,10 +25,10 @@
       "assetProtocol": {
         "enable": true,
         "scope": [
-          "$APPDATA/**",
-          "$HOME/**",
-          "/tmp/**",
-          "/var/tmp/**"
+          "$HOME/.local/share/cicada/Sessions/**",
+          "$HOME/.local/share/cicada-dev/Sessions/**",
+          "$APPDATA/cicada/Sessions/**",
+          "$APPDATA/cicada-dev/Sessions/**"
         ]
       }
     }

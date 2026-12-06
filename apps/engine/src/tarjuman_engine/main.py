@@ -252,12 +252,22 @@ class Engine:
         return {"ok": True}
 
     def audio_path(self, params: dict[str, Any]) -> dict[str, Any]:
-        sid = str((params or {}).get("meetingId") or (params or {}).get("id") or "")
+        sid = str((params or {}).get("meetingId") or (params or {}).get("id") or "").strip()
+        if not sid or "/" in sid or "\\" in sid or ".." in sid:
+            raise ValueError("invalid meeting id")
         s = self.store.get(sid)
         if s is None:
             raise KeyError("meeting not found")
         path = self.store.audio_path(sid)
-        return {"meetingId": sid, "path": path, "hasAudio": bool(getattr(s, "hasAudio", False) and path and os.path.exists(path))}
+        root = os.path.realpath(self.store._folder(sid))
+        real = os.path.realpath(path)
+        allowed = {os.path.realpath(os.path.join(root, "system.m4a")), os.path.realpath(os.path.join(root, "system.aac"))}
+        if real not in allowed:
+            raise ValueError("invalid audio path")
+        if os.path.islink(path) or (os.path.exists(root) and os.path.islink(root)):
+            raise ValueError("invalid audio path")
+        exists = os.path.exists(real) and os.path.isfile(real)
+        return {"meetingId": sid, "path": real if exists else path, "hasAudio": bool(getattr(s, "hasAudio", False) and exists)}
 
     def meetings_list(self, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         params = params or {}
@@ -472,13 +482,6 @@ class Engine:
         _event("transcript.updated", {"meetingId": sid, "lineId": line_id, "deleted": True})
         return {"ok": True}
 
-    def notes_update(self, params: dict[str, Any]) -> dict[str, Any]:
-        sid = str(params.get("meetingId") or params.get("id") or "")
-        if not sid:
-            raise ValueError("meetingId is required")
-        self.store.update_notes(sid, title=params.get("title"), summary=params.get("summary"))
-        _event("notes.updated", {"meetingId": sid})
-        return {"ok": True}
 
     def handle(self, method: str, params: dict[str, Any] | None) -> Any:
         params = params or {}
@@ -513,7 +516,6 @@ class Engine:
             "meetings.export": lambda p: self.meetings_export(p),
             "transcript.update": lambda p: self.transcript_update(p),
             "transcript.delete": lambda p: self.transcript_delete(p),
-            "notes.update": lambda p: self.notes_update(p),
         }
         if method not in handlers:
             raise KeyError(f"unknown method: {method}")
