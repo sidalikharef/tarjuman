@@ -88,8 +88,12 @@ def health() -> HealthResponse:
 
 
 @app.get("/ready")
-def ready() -> dict[str, Any]:
-    return {"ok": True, "database": True}
+def ready(db: Session = Depends(get_db)) -> dict[str, Any]:
+    try:
+        db.execute(select(Meeting.id).limit(1))
+        return {"ok": True, "database": True}
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=f"Database not ready: {e}")
 
 
 @app.get("/v1/languages")
