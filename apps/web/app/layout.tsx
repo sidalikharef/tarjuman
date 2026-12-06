@@ -5,6 +5,11 @@ export const metadata: Metadata = {
   title: "Tarjuman — Every conversation. Every language.",
   description: "Open-source multilingual meeting assistant for live transcription, translation, and notes.",
   metadataBase: new URL("https://tarjumanhub.com"),
+  icons: {
+    icon: "/favicon.svg",
+    shortcut: "/favicon.svg",
+    apple: "/brand/logo.svg",
+  },
   openGraph: {
     title: "Tarjuman",
     description: "Open-source multilingual meeting assistant for live transcription, translation, and notes.",
