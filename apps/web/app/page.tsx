@@ -80,48 +80,12 @@ export default function Home() {
               <div className="flex gap-1.5"><span className="size-3 rounded-full bg-white/10"/><span className="size-3 rounded-full bg-white/10"/><span className="size-3 rounded-full bg-white/10"/></div>
               <div className="mx-auto text-xs text-[#8D8DA5]">Tarjuman Desktop</div>
             </div>
-            <div className="grid min-h-[460px] md:grid-cols-[240px_1fr_1fr_1fr]">
-              <div className="border-r border-[#2A2B42] bg-[#10111C] p-4 hidden md:block">
-                <div className="mb-5 flex items-center gap-3"><img src="/brand/logo.svg" alt="" className="size-8 rounded-lg"/><div><div className="text-sm font-medium">Tarjuman</div><div className="text-[11px] text-[#8D8DA5]">Meeting intelligence</div></div></div>
-                <div className="mb-4 rounded-lg bg-[#8B5CF6] px-3 py-2 text-sm font-medium text-white">New meeting</div>
-                {["Overview","Live meeting","All meetings","Favorites","Folders","Trash"].map((item,i)=>(
-                  <div key={item} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm ${i===0?"bg-[#8B5CF6]/15 text-white border border-[#8B5CF6]/20":"text-[#A8A8BE]"}`}>{item}</div>
-                ))}
-              </div>
-              <div className="border-r border-[#2A2B42] p-5">
-                <div className="mb-4 flex items-center justify-between"><div className="text-sm font-medium">Transcript</div><div className="text-xs text-[#8D8DA5]">Original</div></div>
-                {[["0:12","Welcome everyone, let's start the product review."],["0:28","We need to confirm the launch date and owners."],["0:54","The Arabic translation should be visible live."]].map(([t,txt])=>(
-                  <div key={t} className="mb-3 rounded-xl border border-[#2A2B42] bg-[#17182B] p-3"><div className="text-xs text-[#A78BFA] font-mono mb-1">{t}</div><div className="text-sm text-[#E7E7F2] leading-6">{txt}</div></div>
-                ))}
-              </div>
-              <div className="border-r border-[#2A2B42] p-5">
-                <div className="mb-4 flex items-center justify-between"><div className="text-sm font-medium">Translation</div><div className="text-xs text-[#8D8DA5]">English</div></div>
-                {[["0:12","Welcome everyone, let's begin the product review."],["0:28","We need to confirm the launch date and owners."],["0:54","The Arabic translation should appear live."]].map(([t,txt])=>(
-                  <div key={t} className="mb-3 rounded-xl border border-[#2A2B42] bg-[#17182B] p-3"><div className="text-xs text-[#A78BFA] font-mono mb-1">{t}</div><div className="text-sm text-[#E7E7F2] leading-6">{txt}</div></div>
-                ))}
-              </div>
-              <div className="p-5">
-                <div className="mb-4 flex items-center justify-between"><div className="text-sm font-medium">AI Notes</div><div className="text-xs text-[#8D8DA5]">Editable</div></div>
-                <div className="rounded-xl border border-[#2A2B42] bg-[#17182B] p-4 text-sm leading-7 text-[#D8D8E8]">
-                  <div className="font-medium text-white mb-2">Summary</div>
-                  <p>Product review covered launch readiness, owners, and live translation quality.</p>
-                  <div className="font-medium text-white mt-4 mb-2">Action items</div>
-                  <p>Confirm launch date.</p>
-                  <p>Assign owners for translation QA.</p>
-                </div>
-              </div>
-            </div>
-            <div className="border-t border-[#2A2B42] bg-[#10111D] px-5 py-4">
-              <div className="flex items-center gap-4">
-                <div className="size-10 rounded-full bg-[#8B5CF6] flex items-center justify-center text-white"><Mic className="size-4"/></div>
-                <div className="flex-1">
-                  <div className="h-10 rounded-lg bg-[linear-gradient(90deg,rgba(139,92,246,.15),rgba(139,92,246,.7),rgba(139,92,246,.15))] opacity-80" />
-                </div>
-                <div className="text-xs text-[#8D8DA5] font-mono">01:24 / 23:08</div>
-              </div>
+            <div className="relative">
+              <img src="/screenshots/web-home.png" alt="Tarjuman desktop workspace preview" className="w-full block" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0D0E19]/40 via-transparent to-transparent pointer-events-none" />
             </div>
           </div>
-          <p className="mt-3 text-center text-xs text-[#8D8DA5]">Product preview illustrating the Tarjuman desktop workspace.</p>
+          <p className="mt-3 text-center text-xs text-[#8D8DA5]">Real screenshot from the Tarjuman desktop workspace (development build).</p>
         </section>
 
         <section className="py-20 border-t border-white/10">
