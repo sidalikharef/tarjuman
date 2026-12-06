@@ -90,7 +90,7 @@ fn resolve_engine_src_from(candidates: Vec<PathBuf>, env_src: Option<String>) ->
             return Ok(p);
         }
     }
-    for base in candidates {
+    for base in &candidates {
         let direct = base.join("apps/engine/src");
         if direct.join("tarjuman_engine/main.py").exists() {
             return Ok(direct);
@@ -98,6 +98,14 @@ fn resolve_engine_src_from(candidates: Vec<PathBuf>, env_src: Option<String>) ->
         let nested = base.join("src");
         if nested.join("tarjuman_engine/main.py").exists() && base.join("pyproject.toml").exists() {
             return Ok(nested);
+        }
+        let bundled = base.join("engine/src");
+        if bundled.join("tarjuman_engine/main.py").exists() {
+            return Ok(bundled);
+        }
+        let resources = base.join("resources/engine/src");
+        if resources.join("tarjuman_engine/main.py").exists() {
+            return Ok(resources);
         }
     }
     Err("Could not locate Tarjuman engine source (expected apps/engine/src/tarjuman_engine/main.py). Set TARJUMAN_ENGINE_SRC.".into())
@@ -128,8 +136,17 @@ fn python_bin() -> String {
     "python3".into()
 }
 
+fn resolve_engine_src_with_app(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let mut candidates = repo_candidates();
+    if let Ok(resource_dir) = app.path().resource_dir() {
+        candidates.insert(0, resource_dir.clone());
+        candidates.insert(0, resource_dir.join("resources"));
+    }
+    resolve_engine_src_from(candidates, std::env::var("TARJUMAN_ENGINE_SRC").ok())
+}
+
 fn spawn_engine(app: &tauri::AppHandle, state: &EngineState) -> Result<(), String> {
-    let engine_src = resolve_engine_src()?;
+    let engine_src = resolve_engine_src_with_app(app)?;
     let linux_dir = resolve_linux_dir(&engine_src);
     let python = python_bin();
 
