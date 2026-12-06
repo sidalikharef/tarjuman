@@ -8,7 +8,7 @@ export default function Page() {
           <p><strong className="text-zinc-200">Local data.</strong> Meeting records, transcripts, and settings are stored locally by the desktop application unless you explicitly export or share them.</p>
           <p><strong className="text-zinc-200">No hidden uploads.</strong> The website does not access private local meeting data. Cloud AI providers are opt-in configuration choices.</p>
           <p><strong className="text-zinc-200">Credentials.</strong> API keys are intended to be stored securely by the desktop/engine layer and never exposed in frontend logs.</p>
-          <p><strong className="text-zinc-200">Open source.</strong> The code is available for inspection under Apache-2.0.</p>
+          <p><strong className="text-zinc-200">.</strong> Project development is tracked in the repository.</p>
         </div>
       </section>
     </SiteShell>

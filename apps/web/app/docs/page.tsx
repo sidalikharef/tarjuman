@@ -6,9 +6,9 @@ export default function Page() {
       <PageHeader eyebrow="Docs" title="Documentation." description="Product and developer documentation lives in the repository and will expand as features are verified." />
       <section className="py-14 grid gap-6 md:grid-cols-2">
         {[
-          ["Getting started", "Build and run Tarjuman from source on Linux.", "https://github.com/sidalikharef/tarjuman#readme"],
-          ["Architecture", "Monorepo structure, desktop shell, web app, and Python engine.", "https://github.com/sidalikharef/tarjuman/blob/feat/modern-monorepo/docs/ARCHITECTURE.md"],
-          ["Functional audit", "What is real, partial, or planned.", "https://github.com/sidalikharef/tarjuman/blob/feat/modern-monorepo/docs/FUNCTIONAL_AUDIT.md"],
+          ["Getting started", "Build and run Tarjuman from source on Linux.", "/docs"],
+          ["Architecture", "Monorepo structure, desktop shell, web app, and Python engine.", "/docs"],
+          ["Functional audit", "What is real, partial, or planned.", "/roadmap"],
           ["Roadmap", "Planned milestones and platform direction.", "/roadmap"],
         ].map(([title, body, href]) => (
           <a key={title} href={href} className="rounded-xl border border-white/10 bg-white/[0.02] p-6 hover:bg-white/[0.04] transition-colors">

@@ -31,7 +31,7 @@ export default function Home() {
             {nav.map((n) => <Link key={n.href} href={n.href} className="hover:text-white transition-colors">{n.label}</Link>)}
           </nav>
           <div className="flex items-center gap-3">
-            <a href="https://github.com/sidalikharef/tarjuman" className="hidden sm:inline-flex items-center gap-2 text-sm text-[#B8B8CC] hover:text-white"><Github className="size-4"/>GitHub</a>
+            <Link href="/docs" className="hidden sm:inline-flex items-center gap-2 text-sm text-[#B8B8CC] hover:text-white">Docs</Link>
             <Link href="/downloads" className="inline-flex items-center gap-2 rounded-md bg-[#8B5CF6] px-3.5 py-2 text-sm font-medium text-white hover:bg-[#7C4FE3] transition-colors">Download</Link>
           </div>
         </header>
@@ -41,7 +41,7 @@ export default function Home() {
             <div className="max-w-3xl">
               <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/10 px-3 py-1 text-xs text-[#D8CCFF]">
                 <span className="size-1.5 rounded-full bg-emerald-400" />
-                Open source · Local-first · Multilingual
+                In active development · Local-first · Multilingual
               </div>
               <h1 className="text-5xl font-semibold tracking-tight sm:text-6xl md:text-7xl">
                 Every conversation.
@@ -55,9 +55,9 @@ export default function Home() {
                 <Link href="/downloads" className="inline-flex items-center gap-2 rounded-md bg-[#8B5CF6] px-5 py-3 text-sm font-medium text-white hover:bg-[#7C4FE3] transition-colors">
                   <Download className="size-4" /> Download
                 </Link>
-                <a href="https://github.com/sidalikharef/tarjuman" className="inline-flex items-center gap-2 rounded-md border border-white/15 bg-white/5 px-5 py-3 text-sm font-medium text-white hover:bg-white/10 transition-colors">
-                  <Github className="size-4" /> View on GitHub
-                </a>
+                <Link href="/features" className="inline-flex items-center gap-2 rounded-md border border-white/15 bg-white/5 px-5 py-3 text-sm font-medium text-white hover:bg-white/10 transition-colors">
+                  Explore features
+                </Link>
               </div>
               <p className="mt-4 text-xs text-[#8D8DA5]">Linux-first today. Windows, macOS, Android, and iOS are tracked on the roadmap.</p>
             </div>
@@ -162,10 +162,10 @@ export default function Home() {
         <section className="py-20 border-t border-white/10">
           <div className="rounded-2xl border border-[#8B5CF6]/20 bg-gradient-to-b from-[#8B5CF6]/15 to-transparent p-8 md:p-12 text-center">
             <h2 className="text-3xl font-semibold tracking-tight">Understand every meeting.</h2>
-            <p className="mt-3 text-[#B8B8CC]">Download Tarjuman and follow the project on GitHub.</p>
+            <p className="mt-3 text-[#B8B8CC]">Tarjuman is in active development. Free public use is planned at launch.</p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <Link href="/downloads" className="inline-flex items-center gap-2 rounded-md bg-[#8B5CF6] px-5 py-3 text-sm font-medium text-white hover:bg-[#7C4FE3]">Download</Link>
-              <a href="https://github.com/sidalikharef/tarjuman" className="inline-flex items-center gap-2 rounded-md border border-white/15 px-5 py-3 text-sm font-medium hover:bg-white/5">GitHub</a>
+              <Link href="/roadmap" className="inline-flex items-center gap-2 rounded-md border border-white/15 px-5 py-3 text-sm font-medium hover:bg-white/5">See roadmap</Link>
             </div>
           </div>
         </section>

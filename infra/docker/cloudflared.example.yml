@@ -1,0 +1,9 @@
+tunnel: REPLACE_WITH_TUNNEL_ID
+credentials-file: /etc/cloudflared/REPLACE_WITH_TUNNEL_ID.json
+
+ingress:
+  - hostname: tarjumanhub.com
+    service: http://web:3000
+  - hostname: www.tarjumanhub.com
+    service: http://web:3000
+  - service: http_status:404
