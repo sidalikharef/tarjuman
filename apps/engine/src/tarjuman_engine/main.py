@@ -109,7 +109,44 @@ class Engine:
         return self.health()["providers"]
 
     def models_list(self) -> list[dict[str, Any]]:
-        return self.health()["models"]
+        try:
+            from cicada.core import model_manager as mm
+            states = {}
+            # no persistent manager in engine yet; report installed state only
+            out = []
+            for m in mm.CATALOG:
+                out.append({
+                    "id": m.id,
+                    "kind": m.kind,
+                    "name": m.name,
+                    "installed": mm.installed(m),
+                    "size": m.size,
+                    "languages": list(m.languages),
+                    "status": "ready" if mm.installed(m) else "not_installed",
+                })
+            return out
+        except Exception:
+            return self.health()["models"]
+
+    def audio_status(self) -> dict[str, Any]:
+        return {"ready": True, "capture": "not_started", "note": "Audio capture is controlled by the desktop session controller."}
+
+    def notes_generate(self, params: dict[str, Any]) -> dict[str, Any]:
+        sid = str((params or {}).get("meetingId") or (params or {}).get("id") or "")
+        if not sid:
+            raise ValueError("meetingId is required")
+        s = self.store.get(sid)
+        if s is None:
+            raise KeyError("meeting not found")
+        # Honest minimal generation from transcript content (no fake cloud call)
+        lines = [l.src for l in (s.lines or []) if getattr(l, "src", "")]
+        summary = " ".join(lines[:6]).strip()
+        if not summary:
+            summary = "No transcript available yet."
+        self.store.update_notes(sid, title=s.title or None, summary=summary)
+        _event("notes.updated", {"meetingId": sid})
+        notes = self.store.get(sid).notes
+        return {"ok": True, "summary": notes.summary if notes else summary}
 
     def meetings_list(self, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         params = params or {}
@@ -195,25 +232,66 @@ class Engine:
         _event("meeting.state", {"meetingId": s.id, "state": s.effective_state})
         return _meeting_dict(s)
 
+    def _active_recording(self):
+        for s in self.store.all(include_deleted=False):
+            if getattr(s, "effective_state", None) in ("recording", "paused"):
+                return s
+        return None
+
     def meetings_start(self, params: dict[str, Any]) -> dict[str, Any]:
-        return self.meetings_set_state({"id": params.get("id"), "state": "recording"})
+        sid = str(params.get("id") or "")
+        s = self.store.get(sid)
+        if s is None:
+            raise KeyError("meeting not found")
+        active = self._active_recording()
+        if active and active.id != sid:
+            raise ValueError("another meeting is already active")
+        if s.effective_state not in ("draft", "interrupted", "failed", "completed"):
+            # allow restarting completed as new recording? no; preserve.
+            if s.effective_state not in ("paused",):
+                pass
+        self.store.set_state(sid, "recording")
+        s = self.store.get(sid)
+        _event("meeting.state", {"meetingId": sid, "state": s.effective_state if s else "recording"})
+        return _meeting_dict(s) if s else {"id": sid, "state": "recording"}
 
     def meetings_pause(self, params: dict[str, Any]) -> dict[str, Any]:
-        return self.meetings_set_state({"id": params.get("id"), "state": "paused"})
+        sid = str(params.get("id") or "")
+        s = self.store.get(sid)
+        if s is None:
+            raise KeyError("meeting not found")
+        if s.effective_state != "recording":
+            raise ValueError("meeting is not recording")
+        self.store.set_state(sid, "paused")
+        s = self.store.get(sid)
+        _event("meeting.state", {"meetingId": sid, "state": s.effective_state if s else "paused"})
+        return _meeting_dict(s) if s else {"id": sid, "state": "paused"}
 
     def meetings_resume(self, params: dict[str, Any]) -> dict[str, Any]:
-        return self.meetings_set_state({"id": params.get("id"), "state": "recording"})
+        sid = str(params.get("id") or "")
+        s = self.store.get(sid)
+        if s is None:
+            raise KeyError("meeting not found")
+        if s.effective_state != "paused":
+            raise ValueError("meeting is not paused")
+        self.store.set_state(sid, "recording")
+        s = self.store.get(sid)
+        _event("meeting.state", {"meetingId": sid, "state": s.effective_state if s else "recording"})
+        return _meeting_dict(s) if s else {"id": sid, "state": "recording"}
 
     def meetings_stop(self, params: dict[str, Any]) -> dict[str, Any]:
         sid = str(params.get("id") or "")
         s = self.store.get(sid)
         if s is None:
             raise KeyError("meeting not found")
+        if s.effective_state not in ("recording", "paused", "processing"):
+            raise ValueError("meeting is not active")
         self.store.set_state(sid, SESSION_PROCESSING)
         _event("meeting.state", {"meetingId": sid, "state": "processing"})
         self.store.set_state(sid, SESSION_COMPLETED)
         s = self.store.get(sid)
         _event("meeting.state", {"meetingId": sid, "state": s.effective_state if s else "completed"})
+        _event("recording.finalized", {"meetingId": sid})
         return _meeting_dict(s) if s else {"id": sid, "state": "completed"}
 
     def meetings_trash(self, params: dict[str, Any]) -> dict[str, Any]:
@@ -255,6 +333,39 @@ class Engine:
         out = export_service.export_session(s, self.store, fmt, path)
         return {"ok": True, "path": out}
 
+    def meetings_duplicate(self, params: dict[str, Any]) -> dict[str, Any]:
+        sid = str(params.get("id") or "")
+        s = self.store.duplicate(sid)
+        if s is None:
+            raise KeyError("meeting not found")
+        return _meeting_dict(s)
+
+    def transcript_update(self, params: dict[str, Any]) -> dict[str, Any]:
+        sid = str(params.get("meetingId") or params.get("id") or "")
+        line_id = str(params.get("lineId") or "")
+        if not sid or not line_id:
+            raise ValueError("meetingId and lineId are required")
+        self.store.update_line(sid, line_id, src=params.get("src"), dst=params.get("dst", ...), speaker=params.get("speaker"))
+        _event("transcript.updated", {"meetingId": sid, "lineId": line_id})
+        return {"ok": True}
+
+    def transcript_delete(self, params: dict[str, Any]) -> dict[str, Any]:
+        sid = str(params.get("meetingId") or params.get("id") or "")
+        line_id = str(params.get("lineId") or "")
+        if not sid or not line_id:
+            raise ValueError("meetingId and lineId are required")
+        self.store.delete_line(sid, line_id)
+        _event("transcript.updated", {"meetingId": sid, "lineId": line_id, "deleted": True})
+        return {"ok": True}
+
+    def notes_update(self, params: dict[str, Any]) -> dict[str, Any]:
+        sid = str(params.get("meetingId") or params.get("id") or "")
+        if not sid:
+            raise ValueError("meetingId is required")
+        self.store.update_notes(sid, title=params.get("title"), summary=params.get("summary"))
+        _event("notes.updated", {"meetingId": sid})
+        return {"ok": True}
+
     def handle(self, method: str, params: dict[str, Any] | None) -> Any:
         params = params or {}
         handlers = {
@@ -264,11 +375,17 @@ class Engine:
             "settings.update": lambda p: self.settings_update(p),
             "providers.status": lambda p: self.providers_status(),
             "models.list": lambda p: self.models_list(),
+            "models.download": lambda p: {"ok": False, "error": "Model download is not wired to the desktop controller in this build."},
+            "models.cancel": lambda p: {"ok": False, "error": "No active model download."},
+            "models.remove": lambda p: {"ok": False, "error": "Model removal is not wired in this build."},
             "audio.devices": lambda p: self.audio_devices(),
+            "audio.status": lambda p: self.audio_status(),
+            "notes.generate": lambda p: self.notes_generate(p),
             "meetings.list": lambda p: self.meetings_list(p),
             "meetings.get": lambda p: self.meetings_get(p),
             "meetings.create": lambda p: self.meetings_create(p),
             "meetings.update": lambda p: self.meetings_update(p),
+            "meetings.duplicate": lambda p: self.meetings_duplicate(p),
             "meetings.set_state": lambda p: self.meetings_set_state(p),
             "meetings.start": lambda p: self.meetings_start(p),
             "meetings.pause": lambda p: self.meetings_pause(p),
@@ -278,6 +395,9 @@ class Engine:
             "meetings.restore": lambda p: self.meetings_restore(p),
             "meetings.delete": lambda p: self.meetings_delete(p),
             "meetings.export": lambda p: self.meetings_export(p),
+            "transcript.update": lambda p: self.transcript_update(p),
+            "transcript.delete": lambda p: self.transcript_delete(p),
+            "notes.update": lambda p: self.notes_update(p),
         }
         if method not in handlers:
             raise KeyError(f"unknown method: {method}")

@@ -70,23 +70,7 @@ fn repo_candidates() -> Vec<PathBuf> {
 }
 
 fn resolve_engine_src() -> Result<PathBuf, String> {
-    if let Ok(v) = std::env::var("TARJUMAN_ENGINE_SRC") {
-        let p = PathBuf::from(v);
-        if p.join("tarjuman_engine/main.py").exists() {
-            return Ok(p);
-        }
-    }
-    for base in repo_candidates() {
-        let direct = base.join("apps/engine/src");
-        if direct.join("tarjuman_engine/main.py").exists() {
-            return Ok(direct);
-        }
-        let nested = base.join("src");
-        if nested.join("tarjuman_engine/main.py").exists() && base.join("pyproject.toml").exists() {
-            return Ok(nested);
-        }
-    }
-    Err("Could not locate Tarjuman engine source (expected apps/engine/src/tarjuman_engine/main.py). Set TARJUMAN_ENGINE_SRC.".into())
+    resolve_engine_src_from(repo_candidates(), std::env::var("TARJUMAN_ENGINE_SRC").ok())
 }
 
 fn resolve_linux_dir(engine_src: &Path) -> Option<PathBuf> {
@@ -97,6 +81,26 @@ fn resolve_linux_dir(engine_src: &Path) -> Option<PathBuf> {
         }
     }
     None
+}
+
+fn resolve_engine_src_from(candidates: Vec<PathBuf>, env_src: Option<String>) -> Result<PathBuf, String> {
+    if let Some(v) = env_src {
+        let p = PathBuf::from(v);
+        if p.join("tarjuman_engine/main.py").exists() {
+            return Ok(p);
+        }
+    }
+    for base in candidates {
+        let direct = base.join("apps/engine/src");
+        if direct.join("tarjuman_engine/main.py").exists() {
+            return Ok(direct);
+        }
+        let nested = base.join("src");
+        if nested.join("tarjuman_engine/main.py").exists() && base.join("pyproject.toml").exists() {
+            return Ok(nested);
+        }
+    }
+    Err("Could not locate Tarjuman engine source (expected apps/engine/src/tarjuman_engine/main.py). Set TARJUMAN_ENGINE_SRC.".into())
 }
 
 fn python_bin() -> String {
@@ -256,6 +260,35 @@ fn engine_request(state: State<EngineState>, method: String, params: Option<Valu
         return Err(err.get("message").and_then(|m| m.as_str()).unwrap_or("engine error").to_string());
     }
     Ok(resp.get("result").cloned().unwrap_or(Value::Null))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn resolves_engine_src_from_repo_like_tree() {
+        let root = std::env::temp_dir().join(format!("tarjuman-engine-test-{}", std::process::id()));
+        let src = root.join("apps/engine/src/tarjuman_engine");
+        fs::create_dir_all(&src).unwrap();
+        fs::write(src.join("main.py"), "print('ok')\n").unwrap();
+        let found = resolve_engine_src_from(vec![root.join("apps/desktop/src-tauri"), root.clone()], None).unwrap();
+        assert!(found.ends_with("apps/engine/src"));
+        assert!(found.join("tarjuman_engine/main.py").exists());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn resolves_engine_src_from_env() {
+        let root = std::env::temp_dir().join(format!("tarjuman-engine-env-{}", std::process::id()));
+        let src = root.join("src/tarjuman_engine");
+        fs::create_dir_all(&src).unwrap();
+        fs::write(src.join("main.py"), "print('ok')\n").unwrap();
+        let found = resolve_engine_src_from(vec![], Some(root.join("src").display().to_string())).unwrap();
+        assert!(found.join("tarjuman_engine/main.py").exists());
+        let _ = fs::remove_dir_all(&root);
+    }
 }
 
 fn main() {

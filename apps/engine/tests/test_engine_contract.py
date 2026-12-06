@@ -75,6 +75,14 @@ class EngineContractTests(unittest.TestCase):
 
                 restored = rpc(proc, 8, "meetings.restore", {"id": meeting["id"]})
                 self.assertTrue(restored["result"]["ok"])
+
+                dup = rpc(proc, 9, "meetings.duplicate", {"id": meeting["id"]})
+                self.assertIn("copy", dup["result"]["title"].lower())
+                listed4 = rpc(proc, 10, "meetings.list")
+                self.assertEqual(2, len(listed4["result"]))
+
+                status = rpc(proc, 11, "audio.status")
+                self.assertIn("ready", status["result"])
             finally:
                 proc.terminate()
                 try:
