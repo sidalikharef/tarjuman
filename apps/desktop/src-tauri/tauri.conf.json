@@ -4,8 +4,8 @@
   "version": "0.0.0",
   "identifier": "com.tarjuman.desktop",
   "build": {
-    "beforeDevCommand": "pnpm dev",
-    "beforeBuildCommand": "pnpm build",
+    "beforeDevCommand": "pnpm --filter @tarjuman/desktop dev",
+    "beforeBuildCommand": "pnpm --filter @tarjuman/desktop build",
     "devUrl": "http://localhost:1420",
     "frontendDist": "../dist"
   },

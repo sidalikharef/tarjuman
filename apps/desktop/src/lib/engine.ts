@@ -2,8 +2,16 @@ import type { EngineEvent, EngineHealth, Meeting } from "@tarjuman/types";
 
 type Listener = (event: EngineEvent) => void;
 
-function isTauri() {
+export function isTauriRuntime() {
   return typeof window !== "undefined" && ("__TAURI_INTERNALS__" in window || "__TAURI__" in window);
+}
+
+export function isBrowserPreview() {
+  return !isTauriRuntime();
+}
+
+function isTauri() {
+  return isTauriRuntime();
 }
 
 class MockEngine {

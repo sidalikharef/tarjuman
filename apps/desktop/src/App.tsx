@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AudioLines, Folder, Home, Languages, Mic, Pause, Play, Plus, Search, Settings, Square, Star, Trash2, Moon, Sun, Monitor, MoreHorizontal, Download, Pencil, RotateCcw, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
-import { engine } from "./lib/engine";
+import { engine, isBrowserPreview } from "./lib/engine";
 import { useAppStore } from "./store";
 import { cn } from "@tarjuman/ui";
 import { Button } from "@tarjuman/ui/components/button";
@@ -440,6 +440,11 @@ function AppShell() {
         <SidebarRail />
       </Sidebar>
       <SidebarInset>
+        {isBrowserPreview() ? (
+          <div className="border-b bg-amber-500/10 px-4 py-2 text-xs text-amber-700 dark:text-amber-300">
+            Browser preview mode (mock engine). Native Tauri runtime is required for real engine communication.
+          </div>
+        ) : null}
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4 bg-background/80 backdrop-blur-sm">
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="mr-2 h-4" />
