@@ -83,3 +83,11 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# Python/API local envs
+apps/api/.venv/
+apps/mobile/node_modules/
+apps/mobile/.expo/
+apps/mobile/dist/
+apps/api/src/*.egg-info/
+apps/api/.pytest_cache/
