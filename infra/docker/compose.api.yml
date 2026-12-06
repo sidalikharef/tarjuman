@@ -1,0 +1,82 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-tarjuman}
+      POSTGRES_USER: ${POSTGRES_USER:-tarjuman}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tarjuman}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tarjuman} -d ${POSTGRES_DB:-tarjuman}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    ports:
+      - "${MINIO_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
+    image: tarjuman-api:local
+    environment:
+      TARJUMAN_API_ENV: production
+      TARJUMAN_API_DATABASE_URL: postgresql+psycopg://$${POSTGRES_USER:-tarjuman}:$${POSTGRES_PASSWORD:-tarjuman}@postgres:5432/$${POSTGRES_DB:-tarjuman}
+      TARJUMAN_API_REDIS_URL: redis://redis:6379/0
+      TARJUMAN_API_STORAGE_ENDPOINT: http://minio:9000
+      TARJUMAN_API_STORAGE_BUCKET: ${TARJUMAN_API_STORAGE_BUCKET:-tarjuman-recordings}
+      TARJUMAN_API_STORAGE_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+      TARJUMAN_API_STORAGE_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      TARJUMAN_API_STORAGE_REGION: us-east-1
+      TARJUMAN_API_AUTH_MODE: ${TARJUMAN_API_AUTH_MODE:-apikey}
+      TARJUMAN_API_RATE_LIMIT_PER_MINUTE: ${TARJUMAN_API_RATE_LIMIT_PER_MINUTE:-120}
+    ports:
+      - "${TARJUMAN_API_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health').read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
