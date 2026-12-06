@@ -259,6 +259,7 @@ class Engine:
         params = params or {}
         handlers = {
             "engine.health": lambda p: self.health(),
+            "engine.info": lambda p: self.health(),
             "settings.get": lambda p: self.settings_get(),
             "settings.update": lambda p: self.settings_update(p),
             "providers.status": lambda p: self.providers_status(),

@@ -166,8 +166,8 @@ function Overview() {
             <div className="flex items-center justify-between"><span className="text-muted-foreground">Engine version</span><span>{health?.version || "—"}</span></div>
             <Separator/>
             <div className="space-y-2">
-              {(health?.providers||[]).length===0 && <div className="text-muted-foreground">No providers reported.</div>}
-              {(health?.providers||[]).map((p:any)=>(<div key={p.id} className="flex items-center justify-between gap-3"><span className="truncate">{p.name}</span><Badge variant={p.available?"secondary":"outline"}>{p.available?"Available":"Unavailable"}</Badge></div>))}
+              {(health.data?.providers||[]).length===0 && <div className="text-muted-foreground">No providers reported.</div>}
+              {(health.data?.providers||[]).map((p:any)=>(<div key={p.id} className="flex items-center justify-between gap-3"><span className="truncate">{p.name}</span><Badge variant={p.available?"secondary":"outline"}>{p.available?"Available":"Unavailable"}</Badge></div>))}
             </div>
           </CardContent>
         </Card>
@@ -343,12 +343,12 @@ function SettingsPage() {
         </TabsContent>
         <TabsContent value="providers" className="mt-4">
           <Card><CardHeader><CardTitle>Providers</CardTitle><CardDescription>Reported by the local engine. Cloud credentials are never stored in frontend logs.</CardDescription></CardHeader>
-            <CardContent className="space-y-3">{(health?.providers||[]).map((p:any)=>(<div key={p.id} className="flex items-center justify-between rounded-lg border p-3 gap-4"><div><div className="font-medium">{p.name}</div><div className="text-xs text-muted-foreground">{p.note||p.kind}</div></div><Badge variant={p.available?"secondary":"outline"}>{p.available?"Available":"Unavailable"}</Badge></div>))}{(!health?.providers||health.providers.length===0)&&<div className="text-sm text-muted-foreground">No provider status available from the engine.</div>}</CardContent>
+            <CardContent className="space-y-3">{(health.data?.providers||[]).map((p:any)=>(<div key={p.id} className="flex items-center justify-between rounded-lg border p-3 gap-4"><div><div className="font-medium">{p.name}</div><div className="text-xs text-muted-foreground">{p.note||p.kind}</div></div><Badge variant={p.available?"secondary":"outline"}>{p.available?"Available":"Unavailable"}</Badge></div>))}{(!health.data?.providers||(health.data?.providers||[]).length===0)&&<div className="text-sm text-muted-foreground">No provider status available from the engine.</div>}</CardContent>
           </Card>
         </TabsContent>
         <TabsContent value="models" className="mt-4">
           <Card><CardHeader><CardTitle>Local models</CardTitle><CardDescription>Model availability reported by the engine.</CardDescription></CardHeader>
-            <CardContent className="space-y-3">{(health?.models||[]).map((m:any)=>(<div key={m.id} className="flex items-center justify-between rounded-lg border p-3 gap-4"><div><div className="font-medium">{m.id}</div><div className="text-xs text-muted-foreground">{m.kind}{m.size?` · ${m.size}`:""}{m.languages?` · ${m.languages.join(", ")}`:""}</div></div><Badge variant={m.installed?"secondary":"outline"}>{m.installed?"Installed":"Not installed"}</Badge></div>))}{(!health?.models||health.models.length===0)&&<div className="text-sm text-muted-foreground">No model status available.</div>}</CardContent>
+            <CardContent className="space-y-3">{(health.data?.models||[]).map((m:any)=>(<div key={m.id} className="flex items-center justify-between rounded-lg border p-3 gap-4"><div><div className="font-medium">{m.id}</div><div className="text-xs text-muted-foreground">{m.kind}{m.size?` · ${m.size}`:""}{m.languages?` · ${m.languages.join(", ")}`:""}</div></div><Badge variant={m.installed?"secondary":"outline"}>{m.installed?"Installed":"Not installed"}</Badge></div>))}{(!health.data?.models||health.models.length===0)&&<div className="text-sm text-muted-foreground">No model status available.</div>}</CardContent>
           </Card>
         </TabsContent>
         <TabsContent value="about" className="mt-4">
@@ -433,8 +433,8 @@ function AppShell() {
             </SidebarMenuItem>
           </SidebarMenu>
           <div className="px-3 py-2 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden flex items-center gap-2">
-            <span className={cn("size-2 rounded-full", health?.ok?"bg-emerald-500":"bg-amber-500")}/>
-            {health?.ok ? "Engine connected" : "Engine unavailable"}
+            <span className={cn("size-2 rounded-full", health.data?.ok?"bg-emerald-500":health.isError?"bg-red-500":"bg-amber-500")}/>
+            {health.data?.ok ? "Engine connected" : isBrowserPreview() ? "Browser preview (mock engine)" : (health.isError ? "Engine disconnected" : "Starting engine...")}
           </div>
         </SidebarFooter>
         <SidebarRail />
@@ -443,6 +443,11 @@ function AppShell() {
         {isBrowserPreview() ? (
           <div className="border-b bg-amber-500/10 px-4 py-2 text-xs text-amber-700 dark:text-amber-300">
             Browser preview mode (mock engine). Native Tauri runtime is required for real engine communication.
+          </div>
+        ) : health.isError ? (
+          <div className="border-b bg-red-500/10 px-4 py-2 text-xs text-red-700 dark:text-red-300 flex items-center justify-between gap-3">
+            <span>Engine unavailable: {(health.error as Error)?.message || "Could not connect to local engine."}</span>
+            <Button size="sm" variant="outline" onClick={async()=>{ try { await (engine as any).restart?.(); } catch {} await health.refetch(); }}>Retry connection</Button>
           </div>
         ) : null}
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4 bg-background/80 backdrop-blur-sm">

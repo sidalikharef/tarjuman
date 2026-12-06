@@ -17,6 +17,8 @@ function isTauri() {
 class MockEngine {
   private listeners = new Set<Listener>();
   private meetings: Meeting[] = [];
+  async status() { return { state: "connected", message: "Browser preview mock engine" }; }
+  async restart() { return this.status(); }
   async request<T>(method: string, params?: any): Promise<T> {
     const now = new Date().toISOString();
     const ok = async (v: any) => v as T;
@@ -42,11 +44,21 @@ class MockEngine {
   private emit(e: EngineEvent) { this.listeners.forEach(l=>l(e)); }
 }
 
+export type EngineRuntimeStatus = { state: string; message?: string; python?: string; engine_src?: string; pid?: number };
+
 class TauriEngine {
   private listeners = new Set<Listener>();
   async request<T>(method: string, params?: unknown): Promise<T> {
     const { invoke } = await import("@tauri-apps/api/core");
     return await invoke<T>("engine_request", { method, params });
+  }
+  async status(): Promise<EngineRuntimeStatus> {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return await invoke<EngineRuntimeStatus>("engine_status");
+  }
+  async restart(): Promise<EngineRuntimeStatus> {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return await invoke<EngineRuntimeStatus>("engine_restart");
   }
   onEvent(handler: Listener) {
     this.listeners.add(handler);

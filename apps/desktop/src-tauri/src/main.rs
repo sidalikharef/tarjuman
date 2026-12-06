@@ -1,19 +1,33 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::{mpsc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
+use std::time::Duration;
 use tauri::{Emitter, Manager, State};
 
-struct EngineState {
-    child: Mutex<Option<Child>>,
-    stdin: Mutex<Option<ChildStdin>>,
-    pending: Mutex<HashMap<u64, mpsc::Sender<Value>>>,
-    next_id: Mutex<u64>,
+#[derive(Clone, Serialize)]
+struct EngineStatus {
+    state: String,
+    message: String,
+    python: Option<String>,
+    engine_src: Option<String>,
+    pid: Option<u32>,
 }
+
+struct EngineInner {
+    child: Option<Child>,
+    stdin: Option<ChildStdin>,
+    pending: HashMap<u64, mpsc::Sender<Value>>,
+    next_id: u64,
+    status: EngineStatus,
+}
+
+struct EngineState(Arc<Mutex<EngineInner>>);
 
 #[derive(Serialize)]
 struct RpcEnvelope {
@@ -24,84 +38,277 @@ struct RpcEnvelope {
     params: Option<Value>,
 }
 
+fn set_status(state: &EngineState, app: &tauri::AppHandle, status: EngineStatus) {
+    if let Ok(mut inner) = state.0.lock() {
+        inner.status = status.clone();
+    }
+    let _ = app.emit("engine-event", json!({"type":"engine.health","payload":status}));
+}
+
+fn repo_candidates() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    if let Ok(cwd) = std::env::current_dir() {
+        out.push(cwd.clone());
+        for anc in cwd.ancestors().take(6) {
+            out.push(anc.to_path_buf());
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let p = dir.to_path_buf();
+            out.push(p.clone());
+            for anc in p.ancestors().take(8) {
+                out.push(anc.to_path_buf());
+            }
+        }
+    }
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    for anc in manifest.ancestors().take(8) {
+        out.push(anc.to_path_buf());
+    }
+    out
+}
+
+fn resolve_engine_src() -> Result<PathBuf, String> {
+    if let Ok(v) = std::env::var("TARJUMAN_ENGINE_SRC") {
+        let p = PathBuf::from(v);
+        if p.join("tarjuman_engine/main.py").exists() {
+            return Ok(p);
+        }
+    }
+    for base in repo_candidates() {
+        let direct = base.join("apps/engine/src");
+        if direct.join("tarjuman_engine/main.py").exists() {
+            return Ok(direct);
+        }
+        let nested = base.join("src");
+        if nested.join("tarjuman_engine/main.py").exists() && base.join("pyproject.toml").exists() {
+            return Ok(nested);
+        }
+    }
+    Err("Could not locate Tarjuman engine source (expected apps/engine/src/tarjuman_engine/main.py). Set TARJUMAN_ENGINE_SRC.".into())
+}
+
+fn resolve_linux_dir(engine_src: &Path) -> Option<PathBuf> {
+    for anc in engine_src.ancestors().take(8) {
+        let linux = anc.join("linux");
+        if linux.join("cicada").exists() {
+            return Some(linux);
+        }
+    }
+    None
+}
+
+fn python_bin() -> String {
+    std::env::var("TARJUMAN_PYTHON").unwrap_or_else(|_| "python3".into())
+}
+
+fn spawn_engine(app: &tauri::AppHandle, state: &EngineState) -> Result<(), String> {
+    let engine_src = resolve_engine_src()?;
+    let linux_dir = resolve_linux_dir(&engine_src);
+    let python = python_bin();
+
+    let status = EngineStatus {
+        state: "starting".into(),
+        message: "Starting Python engine...".into(),
+        python: Some(python.clone()),
+        engine_src: Some(engine_src.display().to_string()),
+        pid: None,
+    };
+    set_status(state, app, status);
+
+    let mut cmd = Command::new(&python);
+    cmd.arg("-m")
+        .arg("tarjuman_engine.main")
+        .current_dir(&engine_src)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .env("PYTHONUNBUFFERED", "1");
+
+    let mut pythonpath = engine_src.display().to_string();
+    if let Some(linux) = &linux_dir {
+        pythonpath.push(':');
+        pythonpath.push_str(&linux.display().to_string());
+    }
+    if let Ok(existing) = std::env::var("PYTHONPATH") {
+        if !existing.is_empty() {
+            pythonpath.push(':');
+            pythonpath.push_str(&existing);
+        }
+    }
+    cmd.env("PYTHONPATH", pythonpath);
+
+    let mut child = cmd.spawn().map_err(|e| format!("Failed to start engine with '{python}': {e}"))?;
+    let stdin = child.stdin.take().ok_or("Missing engine stdin")?;
+    let stdout = child.stdout.take().ok_or("Missing engine stdout")?;
+    let pid = child.id();
+
+    {
+        let mut inner = state.0.lock().map_err(|e| e.to_string())?;
+        inner.child = Some(child);
+        inner.stdin = Some(stdin);
+        inner.status = EngineStatus {
+            state: "starting".into(),
+            message: "Waiting for engine ready...".into(),
+            python: Some(python.clone()),
+            engine_src: Some(engine_src.display().to_string()),
+            pid: Some(pid),
+        };
+    }
+    let _ = app.emit("engine-event", json!({"type":"engine.status","payload":{"state":"starting","pid":pid}}));
+
+    let handle = app.clone();
+    let state_arc = state.0.clone();
+    std::thread::spawn(move || {
+        let reader = BufReader::new(stdout);
+        for line in reader.lines().flatten() {
+            if let Ok(v) = serde_json::from_str::<Value>(&line) {
+                if let Some(id) = v.get("id").and_then(|x| x.as_u64()) {
+                    if let Ok(mut inner) = state_arc.lock() {
+                        if let Some(tx) = inner.pending.remove(&id) {
+                            let _ = tx.send(v.clone());
+                        }
+                    }
+                }
+                if v.get("type").and_then(|t| t.as_str()) == Some("engine.ready") {
+                    if let Ok(mut inner) = state_arc.lock() {
+                        inner.status.state = "connected".into();
+                        inner.status.message = "Engine connected".into();
+                        let status = inner.status.clone();
+                        drop(inner);
+                        let _ = handle.emit("engine-event", json!({"type":"engine.status","payload":status}));
+                    }
+                }
+                let _ = handle.emit("engine-event", v);
+            }
+        }
+        let mut message = "Engine process exited".to_string();
+        if let Ok(mut inner) = state_arc.lock() {
+            if let Some(child) = inner.child.as_mut() {
+                if let Ok(status) = child.try_wait() {
+                    if let Some(s) = status {
+                        message = format!("Engine process exited ({s})");
+                    }
+                }
+            }
+            inner.status.state = "disconnected".into();
+            inner.status.message = message.clone();
+            inner.stdin = None;
+            inner.child = None;
+            inner.pending.clear();
+        }
+        let _ = handle.emit("engine-event", json!({"type":"engine.status","payload":{"state":"disconnected","message":message}}));
+    });
+
+    Ok(())
+}
+
+#[tauri::command]
+fn engine_status(state: State<EngineState>) -> Result<EngineStatus, String> {
+    let inner = state.0.lock().map_err(|e| e.to_string())?;
+    Ok(inner.status.clone())
+}
+
+#[tauri::command]
+fn engine_restart(app: tauri::AppHandle, state: State<EngineState>) -> Result<EngineStatus, String> {
+    {
+        let mut inner = state.0.lock().map_err(|e| e.to_string())?;
+        if let Some(mut child) = inner.child.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        inner.stdin = None;
+        inner.pending.clear();
+        inner.status.state = "restarting".into();
+        inner.status.message = "Restarting engine...".into();
+    }
+    spawn_engine(&app, &state)?;
+    let inner = state.0.lock().map_err(|e| e.to_string())?;
+    Ok(inner.status.clone())
+}
+
 #[tauri::command]
 fn engine_request(state: State<EngineState>, method: String, params: Option<Value>) -> Result<Value, String> {
-    let id = {
-        let mut n = state.next_id.lock().map_err(|e| e.to_string())?;
-        *n += 1;
-        *n
-    };
-    let (tx, rx) = mpsc::channel::<Value>();
-    state.pending.lock().map_err(|e| e.to_string())?.insert(id, tx);
-
-    let req = RpcEnvelope { jsonrpc: "2.0", id, method, params };
-    let line = serde_json::to_string(&req).map_err(|e| e.to_string())?;
-    {
-        let mut stdin_guard = state.stdin.lock().map_err(|e| e.to_string())?;
-        let stdin = stdin_guard.as_mut().ok_or("engine not running")?;
+    let (id, rx) = {
+        let mut inner = state.0.lock().map_err(|e| e.to_string())?;
+        if inner.stdin.is_none() {
+            return Err(inner.status.message.clone());
+        }
+        inner.next_id += 1;
+        let id = inner.next_id;
+        let (tx, rx) = mpsc::channel::<Value>();
+        inner.pending.insert(id, tx);
+        let req = RpcEnvelope { jsonrpc: "2.0", id, method, params };
+        let line = serde_json::to_string(&req).map_err(|e| e.to_string())?;
+        let stdin = inner.stdin.as_mut().ok_or("engine not running")?;
         stdin.write_all(line.as_bytes()).map_err(|e| e.to_string())?;
         stdin.write_all(b"\n").map_err(|e| e.to_string())?;
         stdin.flush().map_err(|e| e.to_string())?;
-    }
+        (id, rx)
+    };
 
-    let resp = rx.recv_timeout(std::time::Duration::from_secs(30)).map_err(|_| "engine timeout".to_string())?;
-    state.pending.lock().map_err(|e| e.to_string())?.remove(&id);
+    let resp = rx.recv_timeout(Duration::from_secs(30)).map_err(|_| "Engine request timed out".to_string())?;
+    if let Ok(mut inner) = state.0.lock() {
+        inner.pending.remove(&id);
+    }
     if let Some(err) = resp.get("error") {
         return Err(err.get("message").and_then(|m| m.as_str()).unwrap_or("engine error").to_string());
     }
     Ok(resp.get("result").cloned().unwrap_or(Value::Null))
 }
 
-fn spawn_engine(app: &tauri::AppHandle) -> Result<(), String> {
-    let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf()));
-    let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
-    // Dev path: repo root/apps/engine/src/tarjuman_engine/main.py
-    let dev_engine = cwd.join("apps/engine/src/tarjuman_engine/main.py");
-    let engine_path = if dev_engine.exists() { dev_engine } else {
-        // packaged fallback: look next to executable/resources
-        exe_dir.clone().unwrap_or(cwd.clone()).join("tarjuman_engine/main.py")
-    };
-    let mut cmd = Command::new("python3");
-    cmd.arg(&engine_path)
-        .current_dir(engine_path.parent().and_then(|p| p.parent()).and_then(|p| p.parent()).and_then(|p| p.parent()).unwrap_or(&cwd))
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::inherit());
-    let mut child = cmd.spawn().map_err(|e| format!("failed to start engine: {e}"))?;
-    let stdin = child.stdin.take().ok_or("missing engine stdin")?;
-    let stdout = child.stdout.take().ok_or("missing engine stdout")?;
-    let handle = app.clone();
-    std::thread::spawn(move || {
-        let reader = BufReader::new(stdout);
-        for line in reader.lines().flatten() {
-            if let Ok(v) = serde_json::from_str::<Value>(&line) {
-                // RPC response has id + (result|error)
-                if let Some(id) = v.get("id").and_then(|x| x.as_u64()) {
-                    let state = handle.state::<EngineState>();
-                    let tx_opt = state.pending.lock().ok().and_then(|mut pending| pending.remove(&id));
-                    if let Some(tx) = tx_opt {
-                        let _ = tx.send(v.clone());
-                    }
-                }
-                // Also forward as event for UI listeners
-                let _ = handle.emit("engine-event", v);
-            }
-        }
-    });
-    let state = app.state::<EngineState>();
-    *state.stdin.lock().unwrap() = Some(stdin);
-    *state.child.lock().unwrap() = Some(child);
-    Ok(())
-}
-
 fn main() {
     tauri::Builder::default()
-        .manage(EngineState { child: Mutex::new(None), stdin: Mutex::new(None), pending: Mutex::new(HashMap::new()), next_id: Mutex::new(0) })
+        .manage(EngineState(Arc::new(Mutex::new(EngineInner {
+            child: None,
+            stdin: None,
+            pending: HashMap::new(),
+            next_id: 0,
+            status: EngineStatus {
+                state: "starting".into(),
+                message: "Engine not started".into(),
+                python: None,
+                engine_src: None,
+                pid: None,
+            },
+        }))))
         .setup(|app| {
-            let _ = spawn_engine(&app.handle());
+            let handle = app.handle().clone();
+            let state_arc = app.state::<EngineState>().0.clone();
+                    std::thread::spawn(move || {
+                let st = EngineState(state_arc);
+                if let Err(e) = spawn_engine(&handle, &st) {
+                    let status = EngineStatus {
+                        state: "error".into(),
+                        message: e,
+                        python: Some(python_bin()),
+                        engine_src: None,
+                        pid: None,
+                    };
+                    if let Ok(mut inner) = st.0.lock() { inner.status = status.clone(); }
+                    let _ = handle.emit("engine-event", json!({"type":"engine.status","payload":status}));
+                }
+            });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![engine_request])
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Destroyed = event {
+                let app = window.app_handle();
+                let state = app.state::<EngineState>();
+                let mut guard = match state.0.lock() {
+                    Ok(g) => g,
+                    Err(_) => return,
+                };
+                if let Some(mut child) = guard.child.take() {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                }
+                guard.stdin = None;
+                guard.pending.clear();
+            }
+        })
+        .invoke_handler(tauri::generate_handler![engine_request, engine_status, engine_restart])
         .run(tauri::generate_context!())
         .expect("error while running Tarjuman desktop");
 }
