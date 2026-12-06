@@ -51,11 +51,29 @@ app = FastAPI(title=settings.app_name, version=settings.version, openapi_url="/v
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
+import asyncio
+
+_rate = {}
+
+
 @app.middleware("http")
-async def add_request_id(request: Request, call_next):
+async def request_context(request: Request, call_next):
     rid = request.headers.get("x-request-id") or str(uuid.uuid4())
     start = time.time()
-    response = await call_next(request)
+    ip = request.client.host if request.client else "unknown"
+    key = f"{ip}:{request.url.path}"
+    now = time.time()
+    bucket = _rate.get(key)
+    if not bucket or now - bucket[0] > 60:
+        _rate[key] = [now, 1]
+    else:
+        bucket[1] += 1
+        if bucket[1] > settings.rate_limit_per_minute:
+            return JSONResponse(status_code=429, content={"error": {"message": "Rate limit exceeded", "code": 429, "request_id": rid}})
+    try:
+        response = await asyncio.wait_for(call_next(request), timeout=settings.request_timeout_seconds)
+    except asyncio.TimeoutError:
+        return JSONResponse(status_code=504, content={"error": {"message": "Request timed out", "code": 504, "request_id": rid}})
     response.headers["x-request-id"] = rid
     response.headers["x-response-time-ms"] = str(int((time.time() - start) * 1000))
     return response
