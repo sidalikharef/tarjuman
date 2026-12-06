@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AudioLines, Download, Folder, Home, Languages, Mic, Moon, Pause, Play, Plus, Search, Settings, Square, Star, Sun, Trash2, Wand2 } from "lucide-react";
+import { AudioLines, Download, FileText, Folder, Home, Languages, Mic, Moon, Pause, Play, Plus, Search, Settings, Square, Star, Sun, Trash2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { engine, isBrowserPreview } from "./lib/engine";
@@ -32,8 +32,9 @@ import { NotesEditor } from "./components/NotesEditor";
 
 const navItems = [
   { to: "/", label: "Overview", icon: Home },
-  { to: "/live", label: "Live meeting", icon: Mic },
-  { to: "/meetings", label: "All meetings", icon: AudioLines },
+  { to: "/meetings", label: "Meetings", icon: AudioLines },
+  { to: "/live", label: "Live Meeting", icon: Mic },
+  { to: "/recordings", label: "Recordings", icon: FileText },
   { to: "/favorites", label: "Favorites", icon: Star },
   { to: "/folders", label: "Folders", icon: Folder },
   { to: "/trash", label: "Trash", icon: Trash2 },
@@ -289,7 +290,7 @@ function MeetingDetail() {
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [notesDraft, setNotesDraft] = useState("");
   const [savingNotes, setSavingNotes] = useState(false);
-  const lastActiveSegment = useRef<string | null>(null);
+  const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
 
   useEffect(() => { if (meeting?.duration != null) setLiveDuration(meeting.duration); }, [meeting?.duration]);
   useEffect(() => { setNotesDraft(meeting?.notes?.md || ""); }, [meeting?.notes?.md, meeting?.id]);
@@ -367,7 +368,7 @@ function MeetingDetail() {
               <div className="px-4 py-3 border-b border-[#2A2B42] flex items-center justify-between"><div className="font-medium text-sm">Transcript</div><div className="text-xs text-muted-foreground">Original</div></div>
               <div className="flex-1 overflow-auto p-4 space-y-3">
                 {transcriptRows.length===0 ? <div className="h-full min-h-[420px] flex items-center justify-center text-center"><div><Mic className="size-8 text-muted-foreground/40 mx-auto mb-3"/><div className="text-sm font-medium">No transcript yet</div><div className="text-xs text-muted-foreground mt-1 max-w-xs">Transcript segments will appear here when the engine captures audio for this meeting.</div></div></div>
-                : transcriptRows.map((l:any)=>(<button key={l.id} onClick={()=>setSeekTo(Number(l.t||0))} className={cn("w-full text-left rounded-xl border p-3 transition-colors", lastActiveSegment.current === l.id ? "bg-primary/10 border-primary/30" : "bg-[#17182B] border-[#2A2B42] hover:bg-[#1C1D33]")}> <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1.5"><span className="font-mono text-primary/90">{fmtStamp(l.t)}</span><Badge variant="outline" className="capitalize text-[10px] border-[#3A3B55] bg-transparent">{l.speaker||"speaker"}</Badge></div><div className="text-sm leading-6 text-[#ECECF5]">{l.src}</div></button>))}
+                : transcriptRows.map((l:any)=>(<button key={l.id} onClick={()=>{ setSeekTo(Number(l.t||0)); setActiveSegmentId(l.id); }} className={cn("w-full text-left rounded-xl border p-3 transition-colors", activeSegmentId === l.id ? "bg-primary/10 border-primary/30" : "bg-[#17182B] border-[#2A2B42] hover:bg-[#1C1D33]")}> <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1.5"><span className="font-mono text-primary/90">{fmtStamp(l.t)}</span><Badge variant="outline" className="capitalize text-[10px] border-[#3A3B55] bg-transparent">{l.speaker||"speaker"}</Badge></div><div className="text-sm leading-6 text-[#ECECF5]">{l.src}</div></button>))}
               </div>
             </div>
           </Panel>
@@ -377,7 +378,7 @@ function MeetingDetail() {
               <div className="px-4 py-3 border-b border-[#2A2B42] flex items-center justify-between"><div className="font-medium text-sm">Translation</div><div className="text-xs text-muted-foreground">{meeting.targetLanguage || "Target"}</div></div>
               <div className="flex-1 overflow-auto p-4 space-y-3">
                 {translationRows.length===0 ? <div className="h-full min-h-[420px] flex items-center justify-center text-center"><div><Languages className="size-8 text-muted-foreground/40 mx-auto mb-3"/><div className="text-sm font-medium">No translation yet</div><div className="text-xs text-muted-foreground mt-1 max-w-xs">Translated segments appear here when translation is available.</div></div></div>
-                : translationRows.map((l:any)=>(<button key={l.id} onClick={()=>setSeekTo(Number(l.t||0))} className="w-full text-left rounded-xl border border-[#2A2B42] bg-[#17182B] p-3 hover:bg-[#1C1D33]"><div className="flex items-center gap-2 text-xs text-muted-foreground mb-1.5"><span className="font-mono text-primary/90">{fmtStamp(l.t)}</span>{l.dstLang ? <Badge variant="outline" className="text-[10px] border-[#3A3B55] bg-transparent">{l.dstLang}</Badge> : null}</div><div className="text-sm leading-6 text-[#ECECF5]">{l.dst}</div></button>))}
+                : translationRows.map((l:any)=>(<button key={l.id} onClick={()=>{ setSeekTo(Number(l.t||0)); setActiveSegmentId(l.id); }} className={cn("w-full text-left rounded-xl border p-3 transition-colors", activeSegmentId === l.id ? "bg-primary/10 border-primary/30" : "bg-[#17182B] border-[#2A2B42] hover:bg-[#1C1D33]")}><div className="flex items-center gap-2 text-xs text-muted-foreground mb-1.5"><span className="font-mono text-primary/90">{fmtStamp(l.t)}</span>{l.dstLang ? <Badge variant="outline" className="text-[10px] border-[#3A3B55] bg-transparent">{l.dstLang}</Badge> : null}</div><div className="text-sm leading-6 text-[#ECECF5]">{l.dst}</div></button>))}
               </div>
             </div>
           </Panel>
@@ -403,7 +404,7 @@ function MeetingDetail() {
           </div>
           <AudioPlayer src={audioUrl} seekTo={seekTo} onTime={(t)=> {
             const closest = lines.filter((l:any)=> (l.t||0) <= t + 0.25).slice(-1)[0];
-            if (closest && closest.id !== lastActiveSegment.current) { lastActiveSegment.current = closest.id; }
+            if (closest) setActiveSegmentId((prev)=> prev===closest.id ? prev : closest.id);
           }} />
           <div className="mt-3 flex flex-wrap gap-2">
             <Button variant="outline" size="sm" className="border-[#2A2B42] bg-[#15162A]" onClick={async()=>{
@@ -505,39 +506,44 @@ function AppShell() {
 
   return (
     <SidebarProvider>
-      <Sidebar className="border-r border-[#25263B] bg-[#10111C]" collapsible="icon">
+      <Sidebar className="border-r border-[#25263B] bg-[#11121E]" collapsible="icon" style={{"--sidebar-width":"220px"} as any}>
         <SidebarHeader className="px-4 py-4 border-b border-[#25263B]">
           <div className="flex items-center gap-3">
-            <img src={logo} alt="Tarjuman" className="size-9 rounded-xl" />
+            <img src={logo} alt="Tarjuman" className="size-9 rounded-lg shadow-sm" />
             <div className="group-data-[collapsible=icon]:hidden">
-              <div className="font-semibold tracking-tight">Tarjuman</div>
-              <div className="text-[11px] text-muted-foreground">Multilingual meeting intelligence</div>
+              <div className="font-semibold tracking-tight text-[15px]">Tarjuman</div>
+              <div className="text-[11px] text-muted-foreground">Meeting intelligence</div>
             </div>
           </div>
         </SidebarHeader>
         <SidebarContent className="px-2 py-3">
           <SidebarGroup>
-            <SidebarGroupLabel>Workspace</SidebarGroupLabel>
+            <SidebarGroupLabel className="text-[#7E7E96]">Workspace</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
                 {navItems.map((item) => {
                   const active = location.pathname === item.to || (item.to !== "/" && location.pathname.startsWith(item.to));
                   return (
                     <SidebarMenuItem key={item.to}>
-                      <SidebarMenuButton asChild isActive={active} className={cn("h-10 rounded-xl", active && "bg-primary/15 text-[#EDEBFF] border border-primary/20") }>
+                      <SidebarMenuButton asChild isActive={active} className={cn("h-9 rounded-lg text-[#CFCFE0]", active && "bg-[#8B5CF6]/18 text-[#F5F5FA] border border-[#8B5CF6]/25") }>
                         <Link to={item.to}><item.icon className="size-4" /><span>{item.label}</span></Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   );
                 })}
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild isActive={location.pathname==="/settings"} className={cn("h-9 rounded-lg text-[#CFCFE0]", location.pathname==="/settings" && "bg-[#8B5CF6]/18 text-[#F5F5FA] border border-[#8B5CF6]/25")}>
+                    <Link to="/settings"><Settings className="size-4" /><span>Settings</span></Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
         <SidebarFooter className="p-3 border-t border-[#25263B] space-y-3">
-          <NewMeetingDialog onCreated={(m)=>nav(`/meetings/${m.id}`)} />
-          <div className="flex items-center justify-between rounded-xl border border-[#25263B] bg-[#15162A] px-3 py-2 text-xs text-muted-foreground">
-            <div className="flex items-center gap-2"><span className={cn("size-2 rounded-full", health?.ok?"bg-emerald-400":"bg-red-400")}/>{health?.ok?"Engine connected":"Engine offline"}</div>
+          <div className="group-data-[collapsible=icon]:hidden"><NewMeetingDialog onCreated={(m)=>nav(`/meetings/${m.id}`)} /></div>
+          <div className="flex items-center justify-between rounded-lg border border-[#25263B] bg-[#15162A] px-3 py-2 text-xs text-muted-foreground">
+            <div className="flex items-center gap-2"><span className={cn("size-2 rounded-full", health?.ok?"bg-[#34D399]":"bg-[#E45B70]")}/><span className="group-data-[collapsible=icon]:hidden">{health?.ok?"Engine Connected":"Engine Offline"}</span></div>
             <Button variant="ghost" size="icon" className="size-7" onClick={()=>setTheme(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun className="size-4"/>:<Moon className="size-4"/>}</Button>
           </div>
         </SidebarFooter>
