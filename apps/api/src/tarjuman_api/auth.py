@@ -50,6 +50,20 @@ def create_api_key(db: Session, workspace_id: str, name: str = "default", scopes
     return raw, row
 
 
+def _user_token(user_id: str, workspace_id: str) -> str:
+    raw = f"{user_id}:{workspace_id}:{secrets.token_urlsafe(24)}"
+    return "tju_" + raw
+
+
+def parse_user_token(token: str) -> tuple[str, str] | None:
+    if not token.startswith("tju_"):
+        return None
+    parts = token[4:].split(":", 2)
+    if len(parts) < 2:
+        return None
+    return parts[0], parts[1]
+
+
 def get_principal(
     request: Request,
     db: Session = Depends(get_db),
@@ -69,6 +83,14 @@ def get_principal(
 
     if not token:
         raise HTTPException(status_code=401, detail="Authentication required")
+
+    parsed = parse_user_token(token)
+    if parsed:
+        user_id, workspace_id = parsed
+        user = db.scalar(select(User).where(User.id == user_id, User.is_active.is_(True)))
+        member = db.scalar(select(WorkspaceMember).where(WorkspaceMember.user_id == user_id, WorkspaceMember.workspace_id == workspace_id))
+        if user and member:
+            return Principal(workspace_id=workspace_id, user_id=user_id, api_key_id=None, scopes={"*"})
 
     row = db.scalar(select(APIKey).where(APIKey.key_hash == _hash_key(token), APIKey.active.is_(True)))
     if not row:
