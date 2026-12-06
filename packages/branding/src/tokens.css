@@ -1,0 +1,14 @@
+:root {
+  --brand-background: #10111B;
+  --brand-sidebar: #11121E;
+  --brand-surface: #191A2C;
+  --brand-elevated: #202136;
+  --brand-border: #25263B;
+  --brand-primary: #8B5CF6;
+  --brand-primary-hover: #7C3AED;
+  --brand-accent: #A78BFA;
+  --brand-text: #F5F5FA;
+  --brand-muted-text: #9696AE;
+  --brand-recording: #E45B70;
+  --brand-success: #34D399;
+}

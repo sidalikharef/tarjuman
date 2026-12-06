@@ -1,0 +1,14 @@
+{
+  "background": "#10111B",
+  "sidebar": "#11121E",
+  "surface": "#191A2C",
+  "elevated": "#202136",
+  "border": "#25263B",
+  "primary": "#8B5CF6",
+  "primaryHover": "#7C3AED",
+  "accent": "#A78BFA",
+  "text": "#F5F5FA",
+  "mutedText": "#9696AE",
+  "recording": "#E45B70",
+  "success": "#34D399"
+}

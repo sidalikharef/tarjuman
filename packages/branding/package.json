@@ -1,0 +1,11 @@
+{
+  "name": "@tarjuman/branding",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/brand.ts",
+    "./tokens.css": "./src/tokens.css",
+    "./colors.json": "./src/colors.json"
+  }
+}
