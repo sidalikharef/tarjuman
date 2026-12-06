@@ -22,7 +22,7 @@ export default function Home() {
   return (
     <main className="min-h-screen bg-[#0D0E19] text-[#F5F5FA]">
       <div className="mx-auto max-w-7xl px-6">
-        <header className="flex h-16 items-center justify-between border-b border-white/10">
+        <header className="flex h-16 items-center justify-between border-b border-[#2A2B42]">
           <Link href="/" className="flex items-center gap-3 font-semibold tracking-tight">
             <img src="/brand/logo.svg" alt="Tarjuman" className="size-8 rounded-lg" />
             <span>Tarjuman</span>
@@ -55,19 +55,19 @@ export default function Home() {
                 <Link href="/downloads" className="inline-flex items-center gap-2 rounded-md bg-[#8B5CF6] px-5 py-3 text-sm font-medium text-white hover:bg-[#7C4FE3] transition-colors">
                   <Download className="size-4" /> Download
                 </Link>
-                <Link href="/features" className="inline-flex items-center gap-2 rounded-md border border-white/15 bg-white/5 px-5 py-3 text-sm font-medium text-white hover:bg-white/10 transition-colors">
+                <Link href="/features" className="inline-flex items-center gap-2 rounded-md border border-[#3A3B55] bg-white/5 px-5 py-3 text-sm font-medium text-white hover:bg-white/10 transition-colors">
                   Explore features
                 </Link>
               </div>
               <p className="mt-4 text-xs text-[#8D8DA5]">Linux-first today. Windows, macOS, Android, and iOS are tracked on the roadmap.</p>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-[#15162A] p-6 shadow-2xl shadow-black/30">
+            <div className="rounded-2xl border border-[#2A2B42] bg-[#15162A] p-6 shadow-2xl shadow-black/30">
               <div className="text-sm text-[#A78BFA] mb-2">Designed for real meetings</div>
               <div className="text-2xl font-semibold">Transcript. Translation. Notes.</div>
               <p className="mt-3 text-sm leading-7 text-[#B8B8CC]">A focused desktop workspace that keeps original speech, translated output, and AI notes visible at the same time.</p>
               <div className="mt-6 grid grid-cols-3 gap-3 text-center">
                 {[["Live","capture"],["3-panel","workspace"],["Local","engine"]].map(([a,b])=>(
-                  <div key={a} className="rounded-xl border border-white/10 bg-[#10111C] p-4"><div className="font-semibold text-white">{a}</div><div className="text-xs text-[#8D8DA5] mt-1">{b}</div></div>
+                  <div key={a} className="rounded-xl border border-[#2A2B42] bg-[#10111C] p-4"><div className="font-semibold text-white">{a}</div><div className="text-xs text-[#8D8DA5] mt-1">{b}</div></div>
                 ))}
               </div>
             </div>
@@ -88,7 +88,7 @@ export default function Home() {
           <p className="mt-3 text-center text-xs text-[#8D8DA5]">Real screenshot from the Tarjuman desktop workspace (development build).</p>
         </section>
 
-        <section className="py-20 border-t border-white/10">
+        <section className="py-20 border-t border-[#2A2B42]">
           <div className="max-w-2xl">
             <p className="text-sm font-medium text-[#A78BFA]">Features</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Built for real multilingual meetings.</h2>
@@ -96,7 +96,7 @@ export default function Home() {
           </div>
           <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {features.map((f) => (
-              <div key={f.title} className="rounded-xl border border-white/10 bg-[#15162A]/70 p-6">
+              <div key={f.title} className="rounded-xl border border-[#2A2B42] bg-[#15162A]/70 p-6">
                 <div className="flex size-10 items-center justify-center rounded-lg bg-[#8B5CF6]/15 text-[#A78BFA]"><f.icon className="size-5"/></div>
                 <h3 className="mt-4 font-semibold">{f.title}</h3>
                 <p className="mt-2 text-sm leading-6 text-[#B8B8CC]">{f.desc}</p>
@@ -105,7 +105,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="py-20 border-t border-white/10 grid gap-10 lg:grid-cols-2 items-start">
+        <section className="py-20 border-t border-[#2A2B42] grid gap-10 lg:grid-cols-2 items-start">
           <div>
             <p className="text-sm font-medium text-[#A78BFA]">Privacy</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight">Local-first by design.</h2>
@@ -114,27 +114,27 @@ export default function Home() {
               {["No fake cloud sync","Explicit provider configuration","Open-source codebase","Local meeting records"].map((t)=>(<li key={t} className="flex items-center gap-2"><Check className="size-4 text-[#A78BFA]"/>{t}</li>))}
             </ul>
           </div>
-          <div className="rounded-xl border border-white/10 bg-[#15162A]/70 p-6">
+          <div className="rounded-xl border border-[#2A2B42] bg-[#15162A]/70 p-6">
             <div className="text-sm font-medium mb-4">Language support</div>
             <div className="flex flex-wrap gap-2">
-              {["English","Arabic","French","Italian","Chinese","Algerian Darija (experimental)"].map(l=>(<span key={l} className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-sm text-[#D8D8E8]">{l}</span>))}
+              {["English","Arabic","French","Italian","Chinese","Algerian Darija (experimental)"].map(l=>(<span key={l} className="rounded-full border border-[#2A2B42] bg-white/5 px-3 py-1.5 text-sm text-[#D8D8E8]">{l}</span>))}
             </div>
-            <div className="mt-6 border-t border-white/10 pt-4 text-sm text-[#B8B8CC]">RTL interfaces and Arabic-first workflows are a core part of the product.</div>
+            <div className="mt-6 border-t border-[#2A2B42] pt-4 text-sm text-[#B8B8CC]">RTL interfaces and Arabic-first workflows are a core part of the product.</div>
           </div>
         </section>
 
-        <section className="py-20 border-t border-white/10">
+        <section className="py-20 border-t border-[#2A2B42]">
           <div className="rounded-2xl border border-[#8B5CF6]/20 bg-gradient-to-b from-[#8B5CF6]/15 to-transparent p-8 md:p-12 text-center">
             <h2 className="text-3xl font-semibold tracking-tight">Understand every meeting.</h2>
             <p className="mt-3 text-[#B8B8CC]">Tarjuman is in active development. Free public use is planned at launch.</p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <Link href="/downloads" className="inline-flex items-center gap-2 rounded-md bg-[#8B5CF6] px-5 py-3 text-sm font-medium text-white hover:bg-[#7C4FE3]">Download</Link>
-              <Link href="/roadmap" className="inline-flex items-center gap-2 rounded-md border border-white/15 px-5 py-3 text-sm font-medium hover:bg-white/5">See roadmap</Link>
+              <Link href="/roadmap" className="inline-flex items-center gap-2 rounded-md border border-[#3A3B55] px-5 py-3 text-sm font-medium hover:bg-white/5">See roadmap</Link>
             </div>
           </div>
         </section>
 
-        <footer className="border-t border-white/10 py-10 text-sm text-[#9696AE]">
+        <footer className="border-t border-[#2A2B42] py-10 text-sm text-[#9696AE]">
           <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div>
               <div className="flex items-center gap-3 font-medium text-[#F5F5FA]"><img src="/brand/logo.svg" alt="Tarjuman" className="size-7 rounded-lg"/>Tarjuman</div>

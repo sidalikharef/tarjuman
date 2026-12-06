@@ -14,7 +14,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
   return (
     <main className="min-h-screen bg-[#0D0E19] text-[#F5F5FA]">
       <div className="mx-auto max-w-7xl px-6">
-        <header className="flex h-16 items-center justify-between border-b border-white/10">
+        <header className="flex h-16 items-center justify-between border-b border-[#2A2B42]">
           <Link href="/" className="flex items-center gap-3 font-semibold tracking-tight">
             <img src="/brand/logo.svg" alt="Tarjuman" className="size-8 rounded-lg" />
             <span>Tarjuman</span>
@@ -28,7 +28,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
         {children}
-        <footer className="border-t border-white/10 py-10 text-sm text-[#9696AE] mt-16">
+        <footer className="border-t border-[#2A2B42] py-10 text-sm text-[#9696AE] mt-16">
           <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div>
               <div className="flex items-center gap-2 font-medium text-[#F5F5FA]"><img src="/brand/logo.svg" alt="Tarjuman" className="size-6 rounded" /><span>Tarjuman</span></div>
@@ -48,7 +48,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
 
 export function PageHeader({ eyebrow, title, description }: { eyebrow?: string; title: string; description: string }) {
   return (
-    <div className="py-16 md:py-20 border-b border-white/10">
+    <div className="py-16 md:py-20 border-b border-[#2A2B42]">
       {eyebrow ? <p className="text-sm font-medium text-[#A78BFA] mb-3">{eyebrow}</p> : null}
       <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl max-w-3xl">{title}</h1>
       <p className="mt-4 text-lg text-[#B8B8CC] max-w-2xl leading-8">{description}</p>

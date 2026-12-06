@@ -16,10 +16,10 @@ export default function Page() {
       <PageHeader eyebrow="Features" title="Everything needed for multilingual meetings." description="Tarjuman combines capture, translation, notes, and meeting management in one local-first desktop product." />
       <section className="py-14 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {items.map((f) => (
-          <div key={f.title} className="rounded-xl border border-white/10 bg-white/[0.02] p-6">
-            <div className="flex size-10 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-400"><f.icon className="size-5"/></div>
+          <div key={f.title} className="rounded-xl border border-[#2A2B42] bg-[#15162A]/70 p-6">
+            <div className="flex size-10 items-center justify-center rounded-lg bg-[#8B5CF6]/15 text-[#A78BFA]"><f.icon className="size-5"/></div>
             <h2 className="mt-4 font-semibold text-lg">{f.title}</h2>
-            <p className="mt-2 text-sm leading-6 text-zinc-400">{f.body}</p>
+            <p className="mt-2 text-sm leading-6 text-[#B8B8CC]">{f.body}</p>
           </div>
         ))}
       </section>

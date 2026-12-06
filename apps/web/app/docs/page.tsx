@@ -11,9 +11,9 @@ export default function Page() {
           ["Functional audit", "What is real, partial, or planned.", "/roadmap"],
           ["Roadmap", "Planned milestones and platform direction.", "/roadmap"],
         ].map(([title, body, href]) => (
-          <a key={title} href={href} className="rounded-xl border border-white/10 bg-white/[0.02] p-6 hover:bg-white/[0.04] transition-colors">
+          <a key={title} href={href} className="rounded-xl border border-[#2A2B42] bg-[#15162A]/70 p-6 hover:bg-[#1A1B31] transition-colors">
             <h2 className="font-semibold">{title}</h2>
-            <p className="mt-2 text-sm text-zinc-400 leading-6">{body}</p>
+            <p className="mt-2 text-sm text-[#B8B8CC] leading-6">{body}</p>
           </a>
         ))}
       </section>
