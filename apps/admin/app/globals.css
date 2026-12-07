@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #f8f7ff;
+  --card: #ffffff;
+  --fg: #1f1147;
+  --muted: #6b6485;
+  --border: #e7e2f7;
+}
+.dark {
+  --bg: #120d1f;
+  --card: #1b1430;
+  --fg: #f5f3ff;
+  --muted: #b8b0d4;
+  --border: #332a52;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); }
+* { border-color: var(--border); }
