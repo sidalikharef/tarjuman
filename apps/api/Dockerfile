@@ -6,6 +6,8 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libgomp1 && rm -rf /var/lib/apt/lists/*
 
 COPY apps/api/pyproject.toml /app/apps/api/pyproject.toml
+COPY apps/api/alembic.ini /app/apps/api/alembic.ini
+COPY apps/api/alembic /app/apps/api/alembic
 COPY apps/api/src /app/apps/api/src
 COPY apps/engine/src /app/apps/engine/src
 COPY linux/cicada /app/linux/cicada
