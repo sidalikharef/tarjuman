@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     request_timeout_seconds: int = 60
     job_time_limit_seconds: int = 600
     jobs_eager: bool = False
+    cors_origins: str = "https://tarjuman.sidalikharef.cc,https://api-tarjuman.sidalikharef.cc,https://admin-tarjuman.sidalikharef.cc,http://localhost:3000,http://localhost:5173,tauri://localhost"
+    max_upload_bytes: int = 200 * 1024 * 1024
+    public_api_base_url: str = "https://api-tarjuman.sidalikharef.cc"
+    max_active_jobs_per_workspace: int = 10
 
     @field_validator("jwt_secret")
     @classmethod

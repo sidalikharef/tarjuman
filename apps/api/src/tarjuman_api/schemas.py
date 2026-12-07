@@ -171,6 +171,7 @@ class UserOut(BaseModel):
     name: str
     email_verified: bool
     is_active: bool
+    platform_role: str = ""
 
 
 class APIKeyCreateRequest(BaseModel):

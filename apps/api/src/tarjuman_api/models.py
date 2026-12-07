@@ -30,6 +30,8 @@ class User(Base, TimestampMixin):
     password_hash: Mapped[str] = mapped_column(String(255), default="")
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    platform_role: Mapped[str] = mapped_column(String(32), default="")
+    token_version: Mapped[int] = mapped_column(Integer, default=0)
 
 
 class Workspace(Base, TimestampMixin):

@@ -6,21 +6,19 @@ import uuid
 import secrets
 import hashlib
 from datetime import datetime, timedelta, timezone
-import secrets
-import hashlib
 from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import __version__
-from .auth import Principal, create_access_token, create_api_key, ensure_default_workspace, ensure_workspace, get_principal, hash_password, issue_refresh_token, revoke_refresh_token, rotate_refresh_token, verify_password
-from .db import Base, engine, get_db
-from .models import APIKey, AuthAuditEvent, EmailVerificationToken, Meeting, MeetingNote, PasswordResetToken, ProcessingJob, Recording, RefreshToken, TranscriptSegment, Translation, User, Workspace, WorkspaceMember
+from .auth import Principal, _hash_key, create_access_token, create_api_key, decode_access_token, ensure_default_workspace, ensure_workspace, get_principal, hash_password, issue_refresh_token, revoke_refresh_token, rotate_refresh_token, verify_password
+from .db import Base, engine, ensure_schema, get_db
+from .models import APIKey, ActionItem, APIUsage, AuthAuditEvent, EmailVerificationToken, Folder, Meeting, MeetingNote, PasswordResetToken, ProcessingJob, Recording, RefreshToken, Tag, TranscriptSegment, Translation, User, Workspace, WorkspaceMember
 from .schemas import (
     APIKeyCreateRequest,
     APIKeyCreatedResponse,
@@ -54,6 +52,7 @@ from contextlib import asynccontextmanager
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(bind=engine)
+    ensure_schema()
     from .db import SessionLocal
     db = SessionLocal()
     try:
@@ -63,7 +62,8 @@ async def lifespan(_: FastAPI):
     yield
 
 app = FastAPI(title=settings.app_name, version=settings.version, openapi_url="/v1/openapi.json", docs_url="/docs", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()] if settings.cors_origins else ["*"]
+app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True, allow_methods=["*"], allow_headers=["*"], expose_headers=["x-request-id"])
 
 
 import asyncio
@@ -117,7 +117,20 @@ async def request_context(request: Request, call_next):
     except asyncio.TimeoutError:
         return JSONResponse(status_code=504, content={"error": {"message": "Request timed out", "code": 504, "request_id": rid}})
     response.headers["x-request-id"] = rid
-    response.headers["x-response-time-ms"] = str(int((time.time() - start) * 1000))
+    dur = int((time.time() - start) * 1000)
+    response.headers["x-response-time-ms"] = str(dur)
+    try:
+        path = request.url.path
+        if path.startswith('/v1/'):
+            from .db import SessionLocal
+            db = SessionLocal()
+            try:
+                db.add(APIUsage(workspace_id=None, api_key_id=None, method=request.method, path=path[:500], status_code=response.status_code, duration_ms=float(dur)))
+                db.commit()
+            finally:
+                db.close()
+    except Exception:
+        pass
     return response
 
 
@@ -175,9 +188,9 @@ def register(req: RegisterRequest, request: Request, db: Session = Depends(get_d
     db.add(EmailVerificationToken(user_id=user.id, token_hash=_hash(verify_raw), expires_at=datetime.now(timezone.utc)+timedelta(hours=24)))
     _audit(db, event_type='register', workspace_id=ws.id, user_id=user.id, ip=request.client.host if request.client else '', detail={'email': email})
     db.commit()
-    access = create_access_token(user_id=user.id, workspace_id=ws.id, role='owner')
+    access = create_access_token(user_id=user.id, workspace_id=ws.id, role='owner', token_version=user.token_version)
     refresh = issue_refresh_token(db, user_id=user.id, workspace_id=ws.id)
-    return {'user': UserOut(id=user.id, email=user.email, name=user.name, email_verified=user.email_verified, is_active=user.is_active).model_dump(), 'tokens': TokenResponse(access_token=access, refresh_token=refresh, workspace_id=ws.id, user_id=user.id).model_dump(), 'verification_token_dev': verify_raw}
+    return {'user': UserOut(id=user.id, email=user.email, name=user.name, email_verified=user.email_verified, is_active=user.is_active, platform_role=user.platform_role).model_dump(), 'tokens': TokenResponse(access_token=access, refresh_token=refresh, workspace_id=ws.id, user_id=user.id).model_dump(), 'verification_token_dev': verify_raw}
 
 
 @app.post('/v1/auth/verify-email')
@@ -212,21 +225,38 @@ def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
         raise HTTPException(status_code=403, detail='No workspace membership')
     _audit(db, event_type='login', workspace_id=member.workspace_id, user_id=user.id, ip=request.client.host if request.client else '', detail={})
     db.commit()
-    return TokenResponse(access_token=create_access_token(user_id=user.id, workspace_id=member.workspace_id, role=member.role), refresh_token=issue_refresh_token(db, user_id=user.id, workspace_id=member.workspace_id), workspace_id=member.workspace_id, user_id=user.id)
+    return TokenResponse(access_token=create_access_token(user_id=user.id, workspace_id=member.workspace_id, role=member.role, token_version=user.token_version), refresh_token=issue_refresh_token(db, user_id=user.id, workspace_id=member.workspace_id), workspace_id=member.workspace_id, user_id=user.id)
 
 
 @app.post('/v1/auth/refresh', response_model=TokenResponse)
 def refresh(req: RefreshRequest, db: Session = Depends(get_db)):
     new_raw, row = rotate_refresh_token(db, req.refresh_token)
     member = db.scalar(select(WorkspaceMember).where(WorkspaceMember.user_id == row.user_id, WorkspaceMember.workspace_id == row.workspace_id))
-    if not member:
+    user = db.get(User, row.user_id)
+    if not member or not user or not user.is_active:
         raise HTTPException(status_code=401, detail='Invalid refresh token')
-    return TokenResponse(access_token=create_access_token(user_id=row.user_id, workspace_id=row.workspace_id, role=member.role), refresh_token=new_raw, workspace_id=row.workspace_id, user_id=row.user_id)
+    return TokenResponse(access_token=create_access_token(user_id=row.user_id, workspace_id=row.workspace_id, role=member.role, token_version=user.token_version), refresh_token=new_raw, workspace_id=row.workspace_id, user_id=row.user_id)
 
 
 @app.post('/v1/auth/logout')
 def logout(req: LogoutRequest, db: Session = Depends(get_db)):
     revoke_refresh_token(db, req.refresh_token)
+    return {'ok': True}
+
+
+@app.post('/v1/auth/logout-all')
+def logout_all(principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    if not principal.user_id:
+        raise HTTPException(status_code=400, detail='User session required')
+    user = db.get(User, principal.user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail='User not found')
+    user.token_version = int(getattr(user, 'token_version', 0) or 0) + 1
+    rows = db.scalars(select(RefreshToken).where(RefreshToken.user_id == user.id, RefreshToken.revoked.is_(False))).all()
+    for r in rows:
+        r.revoked = True
+        db.add(r)
+    db.add(user); db.commit()
     return {'ok': True}
 
 
@@ -237,7 +267,7 @@ def me(principal: Principal = Depends(get_principal), db: Session = Depends(get_
     user = db.get(User, principal.user_id)
     if not user:
         raise HTTPException(status_code=404, detail='User not found')
-    return {'user': UserOut(id=user.id, email=user.email, name=user.name, email_verified=user.email_verified, is_active=user.is_active).model_dump(), 'workspace_id': principal.workspace_id, 'role': principal.role}
+    return {'user': UserOut(id=user.id, email=user.email, name=user.name, email_verified=user.email_verified, is_active=user.is_active, platform_role=user.platform_role).model_dump(), 'workspace_id': principal.workspace_id, 'role': principal.role, 'platform_role': user.platform_role}
 
 
 @app.post('/v1/api-keys', response_model=APIKeyCreatedResponse)
@@ -265,6 +295,11 @@ def health() -> HealthResponse:
     return HealthResponse(ok=True, service="tarjuman-api", version=__version__)
 
 
+@app.get("/v1/version")
+def version() -> dict[str, str]:
+    return {"service": "tarjuman-api", "version": __version__}
+
+
 @app.get("/ready")
 def ready(db: Session = Depends(get_db)) -> dict[str, Any]:
     try:
@@ -278,6 +313,19 @@ def ready(db: Session = Depends(get_db)) -> dict[str, Any]:
 def languages() -> list[dict[str, str]]:
     return LANGUAGES
 
+
+
+
+def require_platform_admin(principal: Principal = Depends(get_principal)) -> Principal:
+    if principal.platform_role not in {"SUPER_ADMIN", "PLATFORM_ADMIN", "SUPPORT", "AUDITOR"}:
+        raise HTTPException(status_code=403, detail="Platform admin access required")
+    return principal
+
+
+def require_platform_manager(principal: Principal = Depends(get_principal)) -> Principal:
+    if principal.platform_role not in {"SUPER_ADMIN", "PLATFORM_ADMIN"}:
+        raise HTTPException(status_code=403, detail="Platform manager access required")
+    return principal
 
 @app.get("/v1/models")
 def models() -> list[dict[str, Any]]:
@@ -315,6 +363,8 @@ async def transcribe(
         filename = request.headers.get("x-filename", filename)
     if not data:
         raise HTTPException(status_code=400, detail="Audio data is required")
+    if len(data) > settings.max_upload_bytes:
+        raise HTTPException(status_code=413, detail=f"Audio upload exceeds limit ({settings.max_upload_bytes} bytes)")
     suffix = Path(filename).suffix or ".wav"
     path = storage.root / f"uploads/{uuid.uuid4()}{suffix}"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -356,6 +406,170 @@ def summarize(req: SummarizeRequest, db: Session = Depends(get_db), principal: P
     return SummarizeResponse(meeting_id=None, summary=out["summary"], action_items=out["action_items"])
 
 
+
+
+
+@app.get("/v1/admin/me")
+def admin_me(principal: Principal = Depends(require_platform_admin), db: Session = Depends(get_db)) -> dict[str, Any]:
+    user = db.get(User, principal.user_id) if principal.user_id else None
+    return {"id": principal.user_id, "email": user.email if user else None, "name": user.name if user else None, "platform_role": principal.platform_role, "workspace_id": principal.workspace_id}
+
+
+@app.get("/v1/admin/api-usage")
+def admin_api_usage(db: Session = Depends(get_db), _: Principal = Depends(require_platform_admin), limit: int = 200) -> list[dict[str, Any]]:
+    limit = max(1, min(limit, 500))
+    rows = db.scalars(select(APIUsage).order_by(APIUsage.created_at.desc()).limit(limit)).all()
+    return [{"id": r.id, "method": r.method, "path": r.path, "status_code": r.status_code, "duration_ms": r.duration_ms, "workspace_id": r.workspace_id, "api_key_id": r.api_key_id, "created_at": r.created_at.isoformat()} for r in rows]
+
+
+@app.get("/v1/admin/rate-limits")
+def admin_rate_limits(_: Principal = Depends(require_platform_admin)) -> dict[str, Any]:
+    return {"rate_limit_per_minute": settings.rate_limit_per_minute, "max_upload_bytes": settings.max_upload_bytes, "max_active_jobs_per_workspace": settings.max_active_jobs_per_workspace, "request_timeout_seconds": settings.request_timeout_seconds, "job_time_limit_seconds": settings.job_time_limit_seconds}
+
+
+@app.get("/v1/admin/storage")
+def admin_storage(db: Session = Depends(get_db), _: Principal = Depends(require_platform_admin)) -> dict[str, Any]:
+    total = db.scalar(select(func.count()).select_from(Recording)) or 0
+    bytes_total = db.scalar(select(func.coalesce(func.sum(Recording.size_bytes), 0))) or 0
+    return {"bucket": settings.storage_bucket, "endpoint": settings.storage_endpoint or "local", "recordings": total, "bytes": int(bytes_total)}
+
+
+@app.get("/v1/admin/ai-models")
+def admin_ai_models(_: Principal = Depends(require_platform_admin)) -> list[dict[str, Any]]:
+    return list_models()
+
+
+@app.get("/v1/admin/ai-providers")
+def admin_ai_providers(_: Principal = Depends(require_platform_admin)) -> list[dict[str, Any]]:
+    return [
+        {"id":"local-translate","name":"Local Translate (Argos)","kind":"translation","enabled":True,"config_source":"server-runtime","notes":"On-server local translation model"},
+        {"id":"local-whisper","name":"Local Whisper","kind":"transcription","enabled":True,"config_source":"server-runtime","notes":"On-server Whisper transcription"},
+        {"id":"local-summarize","name":"Local Summarizer","kind":"summarization","enabled":True,"config_source":"server-runtime","notes":"Deterministic local summary baseline"},
+    ]
+
+@app.get("/v1/admin/stats")
+def admin_stats(db: Session = Depends(get_db), _: Principal = Depends(require_platform_admin)) -> dict[str, Any]:
+    return {
+        "users": db.scalar(select(func.count()).select_from(User)) or 0,
+        "workspaces": db.scalar(select(func.count()).select_from(Workspace)) or 0,
+        "meetings": db.scalar(select(func.count()).select_from(Meeting)) or 0,
+        "recordings": db.scalar(select(func.count()).select_from(Recording)) or 0,
+        "jobs": db.scalar(select(func.count()).select_from(ProcessingJob)) or 0,
+        "api_keys": db.scalar(select(func.count()).select_from(APIKey)) or 0,
+        "jobs_queued": db.scalar(select(func.count()).select_from(ProcessingJob).where(ProcessingJob.status == "queued")) or 0,
+        "jobs_processing": db.scalar(select(func.count()).select_from(ProcessingJob).where(ProcessingJob.status == "processing")) or 0,
+        "jobs_failed": db.scalar(select(func.count()).select_from(ProcessingJob).where(ProcessingJob.status == "failed")) or 0,
+    }
+
+
+@app.get("/v1/admin/users")
+def admin_users(db: Session = Depends(get_db), _: Principal = Depends(require_platform_admin)) -> list[dict[str, Any]]:
+    rows = db.scalars(select(User).order_by(User.created_at.desc()).limit(200)).all()
+    return [{"id": u.id, "email": u.email, "name": u.name, "is_active": u.is_active, "email_verified": u.email_verified, "platform_role": getattr(u, "platform_role", ""), "created_at": u.created_at.isoformat()} for u in rows]
+
+
+@app.patch("/v1/admin/users/{user_id}")
+def admin_update_user(user_id: str, payload: dict[str, Any], db: Session = Depends(get_db), admin: Principal = Depends(require_platform_manager)) -> dict[str, Any]:
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user_id == admin.user_id and ("platform_role" in payload or "is_active" in payload):
+        pass
+    if "is_active" in payload:
+        user.is_active = bool(payload["is_active"])
+        if not user.is_active:
+            user.token_version = int(getattr(user, "token_version", 0) or 0) + 1
+            for r in db.scalars(select(RefreshToken).where(RefreshToken.user_id == user.id, RefreshToken.revoked.is_(False))).all():
+                r.revoked = True; db.add(r)
+    if "platform_role" in payload:
+        role = str(payload["platform_role"] or "")
+        if role not in {"", "SUPER_ADMIN", "PLATFORM_ADMIN", "SUPPORT", "AUDITOR"}:
+            raise HTTPException(status_code=400, detail="Invalid platform role")
+        if role in {"SUPER_ADMIN", "PLATFORM_ADMIN"} and admin.platform_role != "SUPER_ADMIN":
+            raise HTTPException(status_code=403, detail="Only SUPER_ADMIN can grant platform manager roles")
+        if user_id == admin.user_id and admin.platform_role == "SUPER_ADMIN" and role != "SUPER_ADMIN":
+            raise HTTPException(status_code=400, detail="SUPER_ADMIN cannot demote self")
+        user.platform_role = role
+    db.add(user)
+    _audit(db, event_type='admin_user_update', workspace_id=None, user_id=admin.user_id, ip='', detail={'target_user_id': user_id, 'is_active': user.is_active, 'platform_role': user.platform_role})
+    db.commit()
+    return {"ok": True}
+
+
+@app.get("/v1/admin/workspaces")
+def admin_workspaces(db: Session = Depends(get_db), _: Principal = Depends(require_platform_admin)) -> list[dict[str, Any]]:
+    rows = db.scalars(select(Workspace).order_by(Workspace.created_at.desc()).limit(200)).all()
+    out = []
+    for w in rows:
+        members = db.scalar(select(func.count()).select_from(WorkspaceMember).where(WorkspaceMember.workspace_id == w.id)) or 0
+        meetings = db.scalar(select(func.count()).select_from(Meeting).where(Meeting.workspace_id == w.id)) or 0
+        out.append({"id": w.id, "slug": w.slug, "name": w.name, "members": members, "meetings": meetings, "created_at": w.created_at.isoformat()})
+    return out
+
+
+@app.get("/v1/admin/jobs")
+def admin_jobs(db: Session = Depends(get_db), _: Principal = Depends(require_platform_admin)) -> list[dict[str, Any]]:
+    rows = db.scalars(select(ProcessingJob).order_by(ProcessingJob.created_at.desc()).limit(200)).all()
+    return [{"id": j.id, "kind": j.kind, "status": j.status, "progress": j.progress, "meeting_id": j.meeting_id, "workspace_id": j.workspace_id, "error": (j.error or "")[:300], "created_at": j.created_at.isoformat(), "updated_at": j.updated_at.isoformat()} for j in rows]
+
+
+@app.get("/v1/admin/api-keys")
+def admin_api_keys(db: Session = Depends(get_db), _: Principal = Depends(require_platform_admin)) -> list[dict[str, Any]]:
+    rows = db.scalars(select(APIKey).order_by(APIKey.created_at.desc()).limit(200)).all()
+    return [{"id": k.id, "name": k.name, "workspace_id": k.workspace_id, "active": k.active, "scopes": k.scopes, "created_at": k.created_at.isoformat(), "last_used_at": k.last_used_at.isoformat() if k.last_used_at else None} for k in rows]
+
+
+@app.post("/v1/admin/api-keys/{key_id}/revoke")
+def admin_revoke_api_key(key_id: str, db: Session = Depends(get_db), admin: Principal = Depends(require_platform_manager)) -> dict[str, Any]:
+    row = db.get(APIKey, key_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="API key not found")
+    row.active = False
+    db.add(row)
+    _audit(db, event_type='admin_api_key_revoke', workspace_id=row.workspace_id, user_id=admin.user_id, ip='', detail={'api_key_id': key_id})
+    db.commit()
+    return {"ok": True}
+
+
+@app.get("/v1/admin/audit-events")
+def admin_audit_events(db: Session = Depends(get_db), _: Principal = Depends(require_platform_admin), limit: int = 200) -> list[dict[str, Any]]:
+    limit = max(1, min(limit, 500))
+    rows = db.scalars(select(AuthAuditEvent).order_by(AuthAuditEvent.created_at.desc()).limit(limit)).all()
+    return [{"id": r.id, "event_type": r.event_type, "workspace_id": r.workspace_id, "user_id": r.user_id, "ip": r.ip, "detail": r.detail or {}, "created_at": r.created_at.isoformat()} for r in rows]
+
+
+@app.get("/v1/admin/overview")
+def admin_overview(db: Session = Depends(get_db), principal: Principal = Depends(require_platform_admin)) -> dict[str, Any]:
+    return {"stats": admin_stats(db, principal), "health": admin_health(db, principal)}
+
+
+@app.get("/v1/admin/health")
+def admin_health(db: Session = Depends(get_db), _: Principal = Depends(require_platform_admin)) -> dict[str, Any]:
+    db_ok = True
+    db_error = ""
+    try:
+        db.execute(select(User.id).limit(1))
+    except Exception as e:
+        db_ok = False
+        db_error = str(e)[:200]
+    redis_ok = False
+    redis_error = ""
+    try:
+        import redis as sync_redis
+        r = sync_redis.from_url(settings.redis_url)
+        r.ping()
+        redis_ok = True
+    except Exception as e:
+        redis_error = str(e)[:200]
+    return {
+        "api": True,
+        "database": db_ok,
+        "database_error": db_error,
+        "redis": redis_ok,
+        "redis_error": redis_error,
+        "version": __version__,
+        "env": settings.env,
+    }
 @app.post("/v1/meetings", response_model=MeetingOut)
 def create_meeting(req: MeetingCreate, db: Session = Depends(get_db), principal: Principal = Depends(get_principal)) -> MeetingOut:
     m = Meeting(workspace_id=principal.workspace_id, created_by=principal.user_id, title=req.title, description=req.description, source_language=req.source_language, target_language=req.target_language, summary_language=req.summary_language, folder=req.folder, tags=req.tags)
@@ -400,10 +614,15 @@ async def upload_audio(meeting_id: str, file: UploadFile = File(...), db: Sessio
     data = await file.read()
     if not data:
         raise HTTPException(status_code=400, detail="Empty audio upload")
-    name = file.filename or "audio.wav"
+    if len(data) > settings.max_upload_bytes:
+        raise HTTPException(status_code=413, detail=f"Audio upload exceeds limit ({settings.max_upload_bytes} bytes)")
+    name = Path(file.filename or "audio.wav").name
+    ct = (file.content_type or "application/octet-stream").lower()
+    if not (ct.startswith("audio/") or ct in {"application/octet-stream", "video/mp4", "video/webm"}):
+        raise HTTPException(status_code=400, detail="Unsupported audio content type")
     key = f"meetings/{m.workspace_id}/{m.id}/{uuid.uuid4()}-{name}"
-    storage.put_bytes(key, data, file.content_type or 'application/octet-stream')
-    rec = Recording(meeting_id=m.id, storage_key=key, filename=name, content_type=file.content_type or "application/octet-stream", size_bytes=len(data))
+    storage.put_bytes(key, data, ct)
+    rec = Recording(meeting_id=m.id, storage_key=key, filename=name, content_type=ct, size_bytes=len(data))
     db.add(rec)
     db.commit()
     db.refresh(rec)
@@ -436,13 +655,16 @@ def _job_out(row: ProcessingJob) -> JobOut:
 
 
 @app.post("/v1/jobs", response_model=JobOut)
-def create_job(req: JobCreate, db: Session = Depends(get_db), principal: Principal = Depends(get_principal)) -> JobOut:
+def create_job(req: JobCreate, request: Request, db: Session = Depends(get_db), principal: Principal = Depends(get_principal)) -> JobOut:
     if req.meeting_id:
         _meeting_or_404(db, principal, req.meeting_id)
     if req.idempotency_key:
         existing = db.scalar(select(ProcessingJob).where(ProcessingJob.workspace_id == principal.workspace_id, ProcessingJob.idempotency_key == req.idempotency_key))
         if existing:
             return _job_out(existing)
+    active = db.scalar(select(func.count()).select_from(ProcessingJob).where(ProcessingJob.workspace_id == principal.workspace_id, ProcessingJob.status.in_(["queued", "processing"]))) or 0
+    if int(active) >= settings.max_active_jobs_per_workspace:
+        raise HTTPException(status_code=429, detail="Workspace job quota exceeded")
     job = ProcessingJob(workspace_id=principal.workspace_id, meeting_id=req.meeting_id, kind=req.kind, status="queued", progress=0, idempotency_key=req.idempotency_key, cancel_requested=False, input=req.input, output={})
     db.add(job)
     db.commit()
@@ -490,8 +712,47 @@ def get_job(job_id: str, db: Session = Depends(get_db), principal: Principal = D
     return _job_out(row)
 
 
+def _ws_principal(token: str | None, db: Session) -> Principal:
+    if not token:
+        if settings.auth_mode == "dev":
+            ws = ensure_default_workspace(db)
+            user = db.scalar(select(User).order_by(User.created_at.asc()))
+            return Principal(workspace_id=ws.id, user_id=user.id if user else None, api_key_id=None, scopes={"*"}, role="owner", platform_role=getattr(user, "platform_role", "") if user else "")
+        raise HTTPException(status_code=401, detail="Authentication required")
+    if token.count(".") == 2:
+        payload = decode_access_token(token)
+        user = db.scalar(select(User).where(User.id == str(payload.get("sub") or ""), User.is_active.is_(True)))
+        member = db.scalar(select(WorkspaceMember).where(WorkspaceMember.user_id == str(payload.get("sub") or ""), WorkspaceMember.workspace_id == str(payload.get("wid") or "")))
+        if not user or not member:
+            raise HTTPException(status_code=401, detail="Invalid user session")
+        if int(payload.get("tv") or 0) != int(getattr(user, "token_version", 0) or 0):
+            raise HTTPException(status_code=401, detail="Session revoked")
+        return Principal(workspace_id=member.workspace_id, user_id=user.id, api_key_id=None, scopes={"*"}, role=member.role, platform_role=getattr(user, "platform_role", "") or "")
+    row = db.scalar(select(APIKey).where(APIKey.key_hash == _hash_key(token), APIKey.active.is_(True)))
+    if not row:
+        raise HTTPException(status_code=401, detail="Invalid API key")
+    return Principal(workspace_id=row.workspace_id, user_id=row.created_by, api_key_id=row.id, scopes=set((row.scopes or "*").split(",")), role="api")
+
+
 @app.websocket("/v1/realtime")
 async def realtime(ws: WebSocket):
+    token = ws.query_params.get("token") or ws.headers.get("x-api-key")
+    auth = ws.headers.get("authorization")
+    if not token and auth and auth.lower().startswith("bearer "):
+        token = auth.split(" ", 1)[1].strip()
+    from .db import SessionLocal
+    db = SessionLocal()
+    try:
+        principal = _ws_principal(token, db)
+    except HTTPException:
+        await ws.close(code=4401)
+        db.close()
+        return
+    finally:
+        try:
+            db.close()
+        except Exception:
+            pass
     await ws.accept()
     try:
         while True:
@@ -502,7 +763,7 @@ async def realtime(ws: WebSocket):
                 data = {"type": "text", "text": msg}
             if data.get("type") == "translate":
                 res = local_translate(str(data.get("text") or ""), str(data.get("source_language") or "auto"), str(data.get("target_language") or "en"))
-                await ws.send_json({"type": "translation", "ok": bool(res.get("ok")), "text": res.get("text", ""), "error": res.get("error")})
+                await ws.send_json({"type": "translation", "ok": bool(res.get("ok")), "text": res.get("text", ""), "error": res.get("error"), "workspace_id": principal.workspace_id})
             elif data.get("type") == "ping":
                 await ws.send_json({"type": "pong"})
             else:

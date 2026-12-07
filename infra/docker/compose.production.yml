@@ -118,6 +118,32 @@ services:
           cpus: "1.00"
           memory: 1024M
 
+  admin:
+    image: ${TARJUMAN_ADMIN_IMAGE:-tarjuman-admin:local}
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      NEXT_PUBLIC_TARJUMAN_API_BASE: ${TARJUMAN_API_PUBLIC_BASE_URL:-https://api-tarjuman.sidalikharef.cc}
+    ports:
+      - "${TARJUMAN_ADMIN_BIND:-127.0.0.1:3602}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/login >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 40s
+    restart: unless-stopped
+    networks:
+      - internal
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 768M
+
 volumes:
   postgres_data:
     name: tarjuman_production_postgres_data

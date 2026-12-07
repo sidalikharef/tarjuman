@@ -1,19 +1,26 @@
 import os
 import tempfile
+import importlib
 from fastapi.testclient import TestClient
 
 
 def _client(tmp_path, monkeypatch):
     db = tmp_path / "test.db"
     monkeypatch.setenv("TARJUMAN_API_DATABASE_URL", f"sqlite:///{db}")
+    monkeypatch.setenv("TARJUMAN_API_JWT_SECRET", "test-secret-0123456789abcdef0123456789abcdef")
     monkeypatch.setenv("TARJUMAN_API_AUTH_MODE", "dev")
     from tarjuman_api.settings import Settings
     import tarjuman_api.settings as settings_mod
     import tarjuman_api.db as db_mod
+    import tarjuman_api.models as models_mod
     import tarjuman_api.main as main_mod
+    importlib.reload(db_mod)
+    importlib.reload(models_mod)
+    importlib.reload(main_mod)
     settings_mod.settings = Settings()
     db_mod.engine = db_mod.create_engine(settings_mod.settings.database_url, future=True, pool_pre_ping=True, connect_args={"check_same_thread": False})
     db_mod.SessionLocal.configure(bind=db_mod.engine)
+    main_mod.engine = db_mod.engine
     main_mod.Base.metadata.create_all(bind=db_mod.engine)
     return TestClient(main_mod.app)
 

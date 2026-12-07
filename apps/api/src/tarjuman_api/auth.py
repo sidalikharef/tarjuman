@@ -28,6 +28,7 @@ class Principal:
     api_key_id: str | None
     scopes: set[str]
     role: str = "member"
+    platform_role: str = ""
 
 
 def utcnow() -> datetime:
@@ -53,12 +54,13 @@ def verify_password(password_hash: str, password: str) -> bool:
         return False
 
 
-def create_access_token(*, user_id: str, workspace_id: str, role: str) -> str:
+def create_access_token(*, user_id: str, workspace_id: str, role: str, token_version: int = 0) -> str:
     now = utcnow()
     payload = {
         "sub": user_id,
         "wid": workspace_id,
         "role": role,
+        "tv": token_version,
         "typ": "access",
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(minutes=settings.access_token_minutes)).timestamp()),
@@ -129,10 +131,11 @@ def ensure_default_workspace(db: Session) -> Workspace:
     ws = Workspace(slug=settings.default_workspace, name="Default Workspace")
     db.add(ws)
     db.flush()
-    user = User(email="owner@tarjuman.local", name="Owner", password_hash=hash_password("change-me-owner"), is_active=True, email_verified=True)
-    db.add(user)
-    db.flush()
-    db.add(WorkspaceMember(workspace_id=ws.id, user_id=user.id, role="owner"))
+    if settings.env != "production":
+        user = User(email="owner@tarjuman.local", name="Owner", password_hash=hash_password("change-me-owner"), is_active=True, email_verified=True, platform_role="SUPER_ADMIN")
+        db.add(user)
+        db.flush()
+        db.add(WorkspaceMember(workspace_id=ws.id, user_id=user.id, role="owner"))
     db.commit()
     db.refresh(ws)
     return ws
@@ -176,7 +179,7 @@ def get_principal(
     if settings.auth_mode == "dev" and not token:
         ws = ensure_default_workspace(db)
         user = db.scalar(select(User).order_by(User.created_at.asc()))
-        return Principal(workspace_id=ws.id, user_id=user.id if user else None, api_key_id=None, scopes={"*"}, role="owner")
+        return Principal(workspace_id=ws.id, user_id=user.id if user else None, api_key_id=None, scopes={"*"}, role="owner", platform_role=getattr(user, "platform_role", "") if user else "")
 
     if not token:
         raise HTTPException(status_code=401, detail="Authentication required")
@@ -190,7 +193,9 @@ def get_principal(
         member = db.scalar(select(WorkspaceMember).where(WorkspaceMember.user_id == user_id, WorkspaceMember.workspace_id == workspace_id))
         if not user or not member:
             raise HTTPException(status_code=401, detail="Invalid user session")
-        return Principal(workspace_id=workspace_id, user_id=user_id, api_key_id=None, scopes={"*"}, role=role)
+        if int(payload.get("tv") or 0) != int(getattr(user, "token_version", 0) or 0):
+            raise HTTPException(status_code=401, detail="Session revoked")
+        return Principal(workspace_id=workspace_id, user_id=user_id, api_key_id=None, scopes={"*"}, role=role, platform_role=getattr(user, "platform_role", "") or "")
 
     parsed = parse_user_token(token)
     if parsed:
@@ -198,7 +203,7 @@ def get_principal(
         user = db.scalar(select(User).where(User.id == user_id, User.is_active.is_(True)))
         member = db.scalar(select(WorkspaceMember).where(WorkspaceMember.user_id == user_id, WorkspaceMember.workspace_id == workspace_id))
         if user and member:
-            return Principal(workspace_id=workspace_id, user_id=user_id, api_key_id=None, scopes={"*"}, role=member.role)
+            return Principal(workspace_id=workspace_id, user_id=user_id, api_key_id=None, scopes={"*"}, role=member.role, platform_role=getattr(user, "platform_role", "") or "")
 
     row = db.scalar(select(APIKey).where(APIKey.key_hash == _hash_key(token), APIKey.active.is_(True)))
     if not row:
