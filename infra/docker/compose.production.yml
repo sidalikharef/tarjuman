@@ -1,0 +1,131 @@
+name: tarjuman-production
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB required}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - internal
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - internal
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+
+  api:
+    image: ${TARJUMAN_API_IMAGE:?TARJUMAN_API_IMAGE required}
+    environment:
+      TARJUMAN_API_ENV: production
+      TARJUMAN_API_HOST: 0.0.0.0
+      TARJUMAN_API_PORT: "8000"
+      TARJUMAN_API_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      TARJUMAN_API_REDIS_URL: redis://redis:6379/0
+      TARJUMAN_API_JWT_SECRET: ${TARJUMAN_API_JWT_SECRET:?TARJUMAN_API_JWT_SECRET required}
+      TARJUMAN_API_AUTH_MODE: ${TARJUMAN_API_AUTH_MODE:-strict}
+      TARJUMAN_API_DEFAULT_WORKSPACE: ${TARJUMAN_API_DEFAULT_WORKSPACE:-default}
+      TARJUMAN_API_RATE_LIMIT_PER_MINUTE: ${TARJUMAN_API_RATE_LIMIT_PER_MINUTE:-120}
+      TARJUMAN_API_JOBS_EAGER: "false"
+      TARJUMAN_API_JOB_TIME_LIMIT_SECONDS: ${TARJUMAN_API_JOB_TIME_LIMIT_SECONDS:-600}
+      TARJUMAN_API_STORAGE_BUCKET: ${TARJUMAN_API_STORAGE_BUCKET:-tarjuman-recordings}
+      TARJUMAN_API_STORAGE_ENDPOINT: ${TARJUMAN_API_STORAGE_ENDPOINT:-}
+      TARJUMAN_API_STORAGE_ACCESS_KEY: ${TARJUMAN_API_STORAGE_ACCESS_KEY:-}
+      TARJUMAN_API_STORAGE_SECRET_KEY: ${TARJUMAN_API_STORAGE_SECRET_KEY:-}
+      TARJUMAN_API_STORAGE_REGION: ${TARJUMAN_API_STORAGE_REGION:-us-east-1}
+      TARJUMAN_API_PUBLIC_BASE_URL: ${TARJUMAN_API_PUBLIC_BASE_URL:-https://api-tarjuman.sidalikharef.cc}
+    ports:
+      - "${TARJUMAN_API_BIND:-127.0.0.1:3601}:8000"
+    volumes:
+      - api_storage:/app/build
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health').read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - internal
+    deploy:
+      resources:
+        limits:
+          cpus: "1.50"
+          memory: 1536M
+
+  worker:
+    image: ${TARJUMAN_API_IMAGE:?TARJUMAN_API_IMAGE required}
+    command: ["celery", "-A", "tarjuman_api.tasks", "worker", "--loglevel=INFO", "--concurrency=1", "--prefetch-multiplier=1"]
+    environment:
+      TARJUMAN_API_ENV: production
+      TARJUMAN_API_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      TARJUMAN_API_REDIS_URL: redis://redis:6379/0
+      TARJUMAN_API_JWT_SECRET: ${TARJUMAN_API_JWT_SECRET:?TARJUMAN_API_JWT_SECRET required}
+      TARJUMAN_API_AUTH_MODE: ${TARJUMAN_API_AUTH_MODE:-strict}
+      TARJUMAN_API_JOBS_EAGER: "false"
+      TARJUMAN_API_JOB_TIME_LIMIT_SECONDS: ${TARJUMAN_API_JOB_TIME_LIMIT_SECONDS:-600}
+      TARJUMAN_API_STORAGE_BUCKET: ${TARJUMAN_API_STORAGE_BUCKET:-tarjuman-recordings}
+      TARJUMAN_API_STORAGE_ENDPOINT: ${TARJUMAN_API_STORAGE_ENDPOINT:-}
+      TARJUMAN_API_STORAGE_ACCESS_KEY: ${TARJUMAN_API_STORAGE_ACCESS_KEY:-}
+      TARJUMAN_API_STORAGE_SECRET_KEY: ${TARJUMAN_API_STORAGE_SECRET_KEY:-}
+      TARJUMAN_API_STORAGE_REGION: ${TARJUMAN_API_STORAGE_REGION:-us-east-1}
+    volumes:
+      - api_storage:/app/build
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - internal
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 1024M
+
+volumes:
+  postgres_data:
+    name: tarjuman_production_postgres_data
+  redis_data:
+    name: tarjuman_production_redis_data
+  api_storage:
+    name: tarjuman_production_api_storage
+
+networks:
+  internal:
+    name: tarjuman_production_internal
