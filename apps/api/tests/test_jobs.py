@@ -13,6 +13,8 @@ def _client(tmp_path, monkeypatch) -> TestClient:
     import tarjuman_api.db as db_mod
     import tarjuman_api.main as main_mod
     settings_mod.settings = Settings()
+    import importlib
+    importlib.reload(main_mod)
     db_mod.engine = db_mod.create_engine(settings_mod.settings.database_url, future=True, pool_pre_ping=True, connect_args={"check_same_thread": False})
     db_mod.SessionLocal.configure(bind=db_mod.engine)
     main_mod.Base.metadata.create_all(bind=db_mod.engine)

@@ -69,6 +69,39 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 import asyncio
 
 _rate = {}
+_redis = None
+
+
+async def _redis_client():
+    global _redis
+    if _redis is None:
+        try:
+            import redis.asyncio as aioredis
+            client = aioredis.from_url(settings.redis_url, encoding="utf-8", decode_responses=True)
+            await client.ping()
+            _redis = client
+        except Exception:
+            _redis = False
+    return _redis
+
+
+async def _over_limit(key: str) -> bool:
+    client = await _redis_client()
+    if client:
+        try:
+            count = await client.incr(key)
+            if count == 1:
+                await client.expire(key, 60)
+            return count > settings.rate_limit_per_minute
+        except Exception:
+            pass
+    now = time.time()
+    bucket = _rate.get(key)
+    if not bucket or now - bucket[0] > 60:
+        _rate[key] = [now, 1]
+        return False
+    bucket[1] += 1
+    return bucket[1] > settings.rate_limit_per_minute
 
 
 @app.middleware("http")
@@ -76,15 +109,9 @@ async def request_context(request: Request, call_next):
     rid = request.headers.get("x-request-id") or str(uuid.uuid4())
     start = time.time()
     ip = request.client.host if request.client else "unknown"
-    key = f"{ip}:{request.url.path}"
-    now = time.time()
-    bucket = _rate.get(key)
-    if not bucket or now - bucket[0] > 60:
-        _rate[key] = [now, 1]
-    else:
-        bucket[1] += 1
-        if bucket[1] > settings.rate_limit_per_minute:
-            return JSONResponse(status_code=429, content={"error": {"message": "Rate limit exceeded", "code": 429, "request_id": rid}})
+    key = f"ratelimit:{ip}:{request.url.path}"
+    if await _over_limit(key):
+        return JSONResponse(status_code=429, content={"error": {"message": "Rate limit exceeded", "code": 429, "request_id": rid}})
     try:
         response = await asyncio.wait_for(call_next(request), timeout=settings.request_timeout_seconds)
     except asyncio.TimeoutError:
