@@ -8,6 +8,7 @@ def _client(tmp_path, monkeypatch, auth_mode: str = "apikey") -> TestClient:
     db = tmp_path / "auth.db"
     monkeypatch.setenv("TARJUMAN_API_DATABASE_URL", f"sqlite:///{db}")
     monkeypatch.setenv("TARJUMAN_API_JWT_SECRET", "test-secret-0123456789abcdef0123456789abcdef")
+    monkeypatch.setenv("TARJUMAN_API_REGISTRATION_ENABLED", "true")
     monkeypatch.setenv("TARJUMAN_API_AUTH_MODE", auth_mode)
     from tarjuman_api.settings import Settings
     import tarjuman_api.settings as settings_mod

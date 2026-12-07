@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 def _client(tmp_path, monkeypatch):
     db = tmp_path / "admin.db"
     monkeypatch.setenv("TARJUMAN_API_DATABASE_URL", f"sqlite:///{db}")
+    monkeypatch.setenv("TARJUMAN_API_REGISTRATION_ENABLED", "true")
     monkeypatch.setenv("TARJUMAN_API_AUTH_MODE", "apikey")
     monkeypatch.setenv("TARJUMAN_API_JWT_SECRET", "test-secret-0123456789abcdef0123456789abcdef")
     from tarjuman_api.settings import Settings

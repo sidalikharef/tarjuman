@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     max_upload_bytes: int = 200 * 1024 * 1024
     public_api_base_url: str = "https://api-tarjuman.sidalikharef.cc"
     max_active_jobs_per_workspace: int = 10
+    registration_enabled: bool = False
+    expose_dev_tokens: bool = False
 
     @field_validator("jwt_secret")
     @classmethod

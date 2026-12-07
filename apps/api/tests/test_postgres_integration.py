@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 def test_postgres_admin_auth_and_tenant_isolation(monkeypatch):
     url = os.environ["TARJUMAN_TEST_POSTGRES_URL"]
     monkeypatch.setenv("TARJUMAN_API_DATABASE_URL", url)
+    monkeypatch.setenv("TARJUMAN_API_REGISTRATION_ENABLED", "true")
     monkeypatch.setenv("TARJUMAN_API_AUTH_MODE", "apikey")
     monkeypatch.setenv("TARJUMAN_API_JWT_SECRET", "pg-test-secret-0123456789abcdef0123456789abcdef")
     from tarjuman_api.settings import Settings

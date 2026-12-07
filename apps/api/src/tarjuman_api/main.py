@@ -168,6 +168,8 @@ def _hash(raw: str) -> str:
 
 @app.post('/v1/auth/register')
 def register(req: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+    if not settings.registration_enabled:
+        raise HTTPException(status_code=403, detail='Public registration is disabled')
     email = req.email.strip().lower()
     existing = db.scalar(select(User).where(User.email == email))
     if existing:
@@ -190,7 +192,10 @@ def register(req: RegisterRequest, request: Request, db: Session = Depends(get_d
     db.commit()
     access = create_access_token(user_id=user.id, workspace_id=ws.id, role='owner', token_version=user.token_version)
     refresh = issue_refresh_token(db, user_id=user.id, workspace_id=ws.id)
-    return {'user': UserOut(id=user.id, email=user.email, name=user.name, email_verified=user.email_verified, is_active=user.is_active, platform_role=user.platform_role).model_dump(), 'tokens': TokenResponse(access_token=access, refresh_token=refresh, workspace_id=ws.id, user_id=user.id).model_dump(), 'verification_token_dev': verify_raw}
+    payload = {'user': UserOut(id=user.id, email=user.email, name=user.name, email_verified=user.email_verified, is_active=user.is_active, platform_role=user.platform_role).model_dump(), 'tokens': TokenResponse(access_token=access, refresh_token=refresh, workspace_id=ws.id, user_id=user.id).model_dump()}
+    if settings.expose_dev_tokens:
+        payload['verification_token_dev'] = verify_raw
+    return payload
 
 
 @app.post('/v1/auth/verify-email')
@@ -204,6 +209,42 @@ def verify_email(token: str, db: Session = Depends(get_db)):
     user.email_verified = True
     row.used_at = datetime.now(timezone.utc)
     db.add(user); db.add(row); db.commit()
+    return {'ok': True}
+
+
+@app.post('/v1/auth/password-reset/request')
+def password_reset_request(email: str, request: Request, db: Session = Depends(get_db)):
+    user = db.scalar(select(User).where(User.email == email.strip().lower()))
+    if user and user.is_active:
+        raw = 'tjp_' + secrets.token_urlsafe(32)
+        db.add(PasswordResetToken(user_id=user.id, token_hash=_hash(raw), expires_at=datetime.now(timezone.utc)+timedelta(hours=1)))
+        _audit(db, event_type='password_reset_request', workspace_id=None, user_id=user.id, ip=request.client.host if request.client else '', detail={})
+        db.commit()
+        out = {'ok': True}
+        if settings.expose_dev_tokens:
+            out['reset_token_dev'] = raw
+        return out
+    return {'ok': True}
+
+
+@app.post('/v1/auth/password-reset/confirm')
+def password_reset_confirm(token: str, new_password: str, db: Session = Depends(get_db)):
+    if len(new_password) < 10:
+        raise HTTPException(status_code=400, detail='Password must be at least 10 characters')
+    row = db.scalar(select(PasswordResetToken).where(PasswordResetToken.token_hash == _hash(token)))
+    if not row or row.used_at or (row.expires_at if row.expires_at.tzinfo else row.expires_at.replace(tzinfo=timezone.utc)) < datetime.now(timezone.utc):
+        raise HTTPException(status_code=400, detail='Invalid reset token')
+    user = db.get(User, row.user_id)
+    if not user:
+        raise HTTPException(status_code=400, detail='Invalid reset token')
+    user.password_hash = hash_password(new_password)
+    user.token_version = int(getattr(user, 'token_version', 0) or 0) + 1
+    row.used_at = datetime.now(timezone.utc)
+    for r in db.scalars(select(RefreshToken).where(RefreshToken.user_id == user.id, RefreshToken.revoked.is_(False))).all():
+        r.revoked = True
+        db.add(r)
+    db.add(user); db.add(row)
+    db.commit()
     return {'ok': True}
 
 
