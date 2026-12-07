@@ -122,6 +122,7 @@ services:
     image: ${TARJUMAN_ADMIN_IMAGE:-tarjuman-admin:local}
     environment:
       NODE_ENV: production
+      HOSTNAME: "0.0.0.0"
       PORT: "3000"
       NEXT_PUBLIC_TARJUMAN_API_BASE: ${TARJUMAN_API_PUBLIC_BASE_URL:-https://api-tarjuman.sidalikharef.cc}
     ports:
