@@ -531,6 +531,21 @@ def admin_revoke_api_key(key_id: str, db: Session = Depends(get_db), admin: Prin
     return {"ok": True}
 
 
+@app.post("/v1/admin/users/{user_id}/revoke-sessions")
+def admin_revoke_sessions(user_id: str, db: Session = Depends(get_db), admin: Principal = Depends(require_platform_manager)) -> dict[str, Any]:
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    user.token_version = int(getattr(user, "token_version", 0) or 0) + 1
+    for r in db.scalars(select(RefreshToken).where(RefreshToken.user_id == user.id, RefreshToken.revoked.is_(False))).all():
+        r.revoked = True
+        db.add(r)
+    db.add(user)
+    _audit(db, event_type='admin_revoke_sessions', workspace_id=None, user_id=admin.user_id, ip='', detail={'target_user_id': user_id})
+    db.commit()
+    return {"ok": True}
+
+
 @app.get("/v1/admin/audit-events")
 def admin_audit_events(db: Session = Depends(get_db), _: Principal = Depends(require_platform_admin), limit: int = 200) -> list[dict[str, Any]]:
     limit = max(1, min(limit, 500))
