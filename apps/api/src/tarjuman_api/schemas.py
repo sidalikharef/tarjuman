@@ -115,10 +115,19 @@ class NoteOut(BaseModel):
     created_at: datetime
 
 
+class JobCreate(BaseModel):
+    kind: Literal["translate", "transcribe", "summarize", "audio", "batch"]
+    meeting_id: str | None = None
+    input: dict[str, Any] = {}
+    idempotency_key: str | None = None
+
+
 class JobOut(BaseModel):
     id: str
     kind: str
     status: str
+    progress: int = 0
+    cancel_requested: bool = False
     meeting_id: str | None = None
     input: dict[str, Any]
     output: dict[str, Any]

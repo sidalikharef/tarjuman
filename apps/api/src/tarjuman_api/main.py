@@ -26,6 +26,7 @@ from .schemas import (
     APIKeyCreatedResponse,
     APIKeyOut,
     HealthResponse,
+    JobCreate,
     JobOut,
     LoginRequest,
     LogoutRequest,
@@ -403,12 +404,63 @@ def get_notes(meeting_id: str, db: Session = Depends(get_db), principal: Princip
     return [NoteOut(id=n.id, title=n.title, summary=n.summary, markdown=n.markdown, language=n.language, created_at=n.created_at) for n in rows]
 
 
+def _job_out(row: ProcessingJob) -> JobOut:
+    return JobOut(id=row.id, kind=row.kind, status=row.status, progress=row.progress or 0, cancel_requested=bool(row.cancel_requested), meeting_id=row.meeting_id, input=row.input or {}, output=row.output or {}, error=row.error or "", created_at=row.created_at, updated_at=row.updated_at)
+
+
+@app.post("/v1/jobs", response_model=JobOut)
+def create_job(req: JobCreate, db: Session = Depends(get_db), principal: Principal = Depends(get_principal)) -> JobOut:
+    if req.meeting_id:
+        _meeting_or_404(db, principal, req.meeting_id)
+    if req.idempotency_key:
+        existing = db.scalar(select(ProcessingJob).where(ProcessingJob.workspace_id == principal.workspace_id, ProcessingJob.idempotency_key == req.idempotency_key))
+        if existing:
+            return _job_out(existing)
+    job = ProcessingJob(workspace_id=principal.workspace_id, meeting_id=req.meeting_id, kind=req.kind, status="queued", progress=0, idempotency_key=req.idempotency_key, cancel_requested=False, input=req.input, output={})
+    db.add(job)
+    db.commit()
+    db.refresh(job)
+    from .tasks import enqueue_job, process_job
+    if settings.jobs_eager:
+        process_job.apply(args=[job.id])
+        db.refresh(job)
+    else:
+        try:
+            enqueue_job(job.id)
+        except Exception as exc:
+            job.status = "failed"
+            job.error = f"queue unavailable: {exc}"[:1000]
+            db.commit()
+            raise HTTPException(status_code=503, detail="Job queue unavailable") from exc
+    return _job_out(job)
+
+
+@app.post("/v1/jobs/{job_id}/cancel", response_model=JobOut)
+def cancel_job_endpoint(job_id: str, db: Session = Depends(get_db), principal: Principal = Depends(get_principal)) -> JobOut:
+    row = db.scalar(select(ProcessingJob).where(ProcessingJob.id == job_id, ProcessingJob.workspace_id == principal.workspace_id))
+    if not row:
+        raise HTTPException(status_code=404, detail="Job not found")
+    row.cancel_requested = True
+    if row.status in ("queued", "processing"):
+        row.status = "cancelled"
+        row.error = "cancelled by user"
+    db.add(row)
+    db.commit()
+    from .tasks import cancel_job
+    try:
+        cancel_job(row.id)
+    except Exception:
+        pass
+    db.refresh(row)
+    return _job_out(row)
+
+
 @app.get("/v1/jobs/{job_id}", response_model=JobOut)
 def get_job(job_id: str, db: Session = Depends(get_db), principal: Principal = Depends(get_principal)) -> JobOut:
     row = db.scalar(select(ProcessingJob).where(ProcessingJob.id == job_id, ProcessingJob.workspace_id == principal.workspace_id))
     if not row:
         raise HTTPException(status_code=404, detail="Job not found")
-    return JobOut(id=row.id, kind=row.kind, status=row.status, meeting_id=row.meeting_id, input=row.input or {}, output=row.output or {}, error=row.error or "", created_at=row.created_at, updated_at=row.updated_at)
+    return _job_out(row)
 
 
 @app.websocket("/v1/realtime")

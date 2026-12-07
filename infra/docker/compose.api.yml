@@ -56,8 +56,12 @@ services:
       TARJUMAN_API_STORAGE_REGION: us-east-1
       TARJUMAN_API_AUTH_MODE: ${TARJUMAN_API_AUTH_MODE:-apikey}
       TARJUMAN_API_RATE_LIMIT_PER_MINUTE: ${TARJUMAN_API_RATE_LIMIT_PER_MINUTE:-120}
+      TARJUMAN_API_JWT_SECRET: ${TARJUMAN_API_JWT_SECRET:-dev-only-change-me-jwt-secret-0123456789abcdef}
+      TARJUMAN_API_JOBS_EAGER: "false"
     ports:
       - "${TARJUMAN_API_PORT:-8000}:8000"
+    volumes:
+      - api_storage:/app/build
     depends_on:
       postgres:
         condition: service_healthy
@@ -69,8 +73,47 @@ services:
       timeout: 5s
       retries: 10
       start_period: 20s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+
+  worker:
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
+    image: tarjuman-api:local
+    command: celery -A tarjuman_api.tasks worker --loglevel=INFO --concurrency=2
+    environment:
+      TARJUMAN_API_ENV: production
+      TARJUMAN_API_DATABASE_URL: postgresql+psycopg://$${POSTGRES_USER:-tarjuman}:$${POSTGRES_PASSWORD:-tarjuman}@postgres:5432/$${POSTGRES_DB:-tarjuman}
+      TARJUMAN_API_REDIS_URL: redis://redis:6379/0
+      TARJUMAN_API_STORAGE_ENDPOINT: http://minio:9000
+      TARJUMAN_API_STORAGE_BUCKET: ${TARJUMAN_API_STORAGE_BUCKET:-tarjuman-recordings}
+      TARJUMAN_API_STORAGE_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+      TARJUMAN_API_STORAGE_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      TARJUMAN_API_STORAGE_REGION: us-east-1
+      TARJUMAN_API_AUTH_MODE: ${TARJUMAN_API_AUTH_MODE:-apikey}
+      TARJUMAN_API_JWT_SECRET: ${TARJUMAN_API_JWT_SECRET:-dev-only-change-me-jwt-secret-0123456789abcdef}
+      TARJUMAN_API_JOB_TIME_LIMIT_SECONDS: ${TARJUMAN_API_JOB_TIME_LIMIT_SECONDS:-600}
+    volumes:
+      - api_storage:/app/build
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
 
 volumes:
+  api_storage:
   postgres_data:
   redis_data:
   minio_data:

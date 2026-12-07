@@ -11,7 +11,8 @@ COPY apps/engine/src /app/apps/engine/src
 COPY linux/cicada /app/linux/cicada
 
 RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir \
-    fastapi uvicorn[standard] pydantic pydantic-settings sqlalchemy alembic psycopg[binary] redis python-multipart httpx boto3 orjson
+    fastapi uvicorn[standard] pydantic pydantic-settings sqlalchemy alembic psycopg[binary] redis python-multipart httpx boto3 orjson \
+    PyJWT argon2-cffi email-validator celery[redis]
 
 ENV PYTHONPATH=/app/apps/api/src:/app/apps/engine/src:/app/linux
 WORKDIR /app/apps/api

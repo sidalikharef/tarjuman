@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     refresh_token_days: int = 14
     rate_limit_per_minute: int = 120
     request_timeout_seconds: int = 60
+    job_time_limit_seconds: int = 600
+    jobs_eager: bool = False
 
     @field_validator("jwt_secret")
     @classmethod
