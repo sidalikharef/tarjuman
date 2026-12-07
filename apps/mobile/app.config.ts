@@ -51,9 +51,13 @@ const config: ExpoConfig = {
     ],
   ],
   extra: {
-    apiUrl: process.env.EXPO_PUBLIC_API_URL ?? null,
+    ...(process.env.EXPO_PUBLIC_API_URL
+      ? { apiUrl: process.env.EXPO_PUBLIC_API_URL }
+      : {}),
     eas: {
-      projectId: process.env.EAS_PROJECT_ID ?? null,
+      ...(process.env.EAS_PROJECT_ID
+        ? { projectId: process.env.EAS_PROJECT_ID }
+        : {}),
     },
   },
 };

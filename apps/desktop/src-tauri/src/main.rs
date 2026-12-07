@@ -69,10 +69,6 @@ fn repo_candidates() -> Vec<PathBuf> {
     out
 }
 
-fn resolve_engine_src() -> Result<PathBuf, String> {
-    resolve_engine_src_from(repo_candidates(), std::env::var("TARJUMAN_ENGINE_SRC").ok())
-}
-
 fn resolve_linux_dir(engine_src: &Path) -> Option<PathBuf> {
     for anc in engine_src.ancestors().take(8) {
         let linux = anc.join("linux");
