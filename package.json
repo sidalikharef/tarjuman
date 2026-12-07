@@ -17,7 +17,12 @@
     "test": "pnpm -r --if-present test",
     "test:engine": "python3 -m unittest discover -s apps/engine/tests",
     "format": "prettier --check .",
-    "format:write": "prettier --write ."
+    "format:write": "prettier --write .",
+    "dev:mobile": "pnpm --filter @tarjuman/mobile start",
+    "dev:mobile:android": "pnpm --filter @tarjuman/mobile android",
+    "dev:mobile:ios": "pnpm --filter @tarjuman/mobile ios",
+    "build:mobile": "pnpm --filter @tarjuman/mobile export",
+    "build:mobile:android": "pnpm --filter @tarjuman/mobile exec expo export --platform android"
   },
   "devDependencies": {
     "prettier": "^3.5.3",

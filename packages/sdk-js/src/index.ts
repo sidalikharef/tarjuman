@@ -35,6 +35,22 @@ export type Meeting = {
   updated_at: string;
 };
 
+export type AuthUser = {
+  id: string;
+  email: string;
+  name: string;
+  email_verified: boolean;
+  is_active: boolean;
+};
+
+export type AuthTokens = {
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+  workspace_id: string;
+  user_id: string;
+};
+
 export class TarjumanClient {
   private baseUrl: string;
   private apiKey?: string;
@@ -69,15 +85,30 @@ export class TarjumanClient {
   languages() { return this.request<Array<{code:string;name:string}>>("/v1/languages"); }
   models() { return this.request<Array<{id:string;kind:string;installed:boolean}>>("/v1/models"); }
   translate(body: TranslateRequest) { return this.request<TranslateResponse>("/v1/translate", { method: "POST", body: JSON.stringify(body) }); }
+  summarize(body: { meeting_id?: string; text?: string; language?: string }) { return this.request<{ meeting_id: string | null; summary: string; action_items: string[] }>("/v1/summarize", { method: "POST", body: JSON.stringify(body) }); }
+  getJob(id: string) { return this.request<{ id: string; kind: string; status: string; meeting_id: string | null; input: Record<string, unknown>; output: Record<string, unknown>; error: string }>(`/v1/jobs/${id}`); }
+  register(body: { email: string; password: string; name?: string; workspace_name?: string }) { return this.request<{ user: AuthUser; tokens: AuthTokens }>("/v1/auth/register", { method: "POST", body: JSON.stringify(body) }); }
+  login(body: { email: string; password: string; workspace_slug?: string }) { return this.request<AuthTokens>("/v1/auth/login", { method: "POST", body: JSON.stringify(body) }); }
+  me() { return this.request<{ user: AuthUser | null; workspace_id: string; role: string }>("/v1/auth/me"); }
+  logout(refresh_token: string) { return this.request<{ ok: boolean }>("/v1/auth/logout", { method: "POST", body: JSON.stringify({ refresh_token }) }); }
+  createApiKey(body: { name?: string; scopes?: string }) { return this.request<{ id: string; name: string; scopes: string; key: string }>("/v1/api-keys", { method: "POST", body: JSON.stringify(body) }); }
+  listApiKeys() { return this.request<Array<{ id: string; name: string; scopes: string; active: boolean }>>("/v1/api-keys"); }
+  revokeApiKey(id: string) { return this.request<{ ok: boolean }>(`/v1/api-keys/${id}`, { method: "DELETE" }); }
+  updateMeeting(id: string, body: Partial<Meeting>) { return this.request<Meeting>(`/v1/meetings/${id}`, { method: "PATCH", body: JSON.stringify(body) }); }
+  deleteMeeting(id: string) { return this.request<{ ok: boolean }>(`/v1/meetings/${id}`, { method: "DELETE" }); }
   createMeeting(body: Partial<Meeting> & {title?:string}) { return this.request<Meeting>("/v1/meetings", { method: "POST", body: JSON.stringify(body) }); }
   listMeetings() { return this.request<Meeting[]>("/v1/meetings"); }
   getMeeting(id: string) { return this.request<Meeting>(`/v1/meetings/${id}`); }
   getTranscript(id: string) { return this.request<any[]>(`/v1/meetings/${id}/transcript`); }
   getNotes(id: string) { return this.request<any[]>(`/v1/meetings/${id}/notes`); }
 
-  async transcribe(file: Blob, params?: {meeting_id?: string; language?: string}) {
+  async transcribe(file: Blob | { uri: string; name: string; type: string }, params?: {meeting_id?: string; language?: string}) {
     const fd = new FormData();
-    fd.append("file", file, "audio.wav");
+    if (typeof file === "object" && "uri" in file) {
+      fd.append("file", file as unknown as Blob);
+    } else {
+      fd.append("file", file as Blob, "audio.wav");
+    }
     if (params?.meeting_id) fd.append("meeting_id", params.meeting_id);
     if (params?.language) fd.append("language", params.language);
     const h: Record<string,string> = {};
