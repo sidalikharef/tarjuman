@@ -2,6 +2,13 @@
 
 This roadmap tracks the Fedora/Linux-first fork of Cicada into Tarjuman (ترجمان), an open-source multilingual AI meeting assistant. It favors working, testable increments over broad rewrites.
 
+## Phase 6 - Monorepo platform
+
+- API: FastAPI service with PostgreSQL, Redis, S3-compatible storage, JWT auth and Celery jobs.
+- Mobile: Expo app in `apps/mobile` with recording, offline queue and meeting library.
+- Web and desktop: Next.js site and Tauri desktop in the same pnpm/Turborepo workspace.
+- CI: monorepo workflow for web, mobile, API, engine and Docker builds.
+
 ## Completed foundation
 
 - Phase 0: fork, rebrand baseline, compatibility IDs preserved.

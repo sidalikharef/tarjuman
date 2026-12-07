@@ -2,8 +2,23 @@ export type TarjumanClientOptions = {
   baseUrl: string;
   apiKey?: string;
   token?: string;
+  timeoutMs?: number;
   fetchImpl?: typeof fetch;
 };
+
+export class TarjumanApiError extends Error {
+  status: number;
+  code?: number;
+  requestId?: string;
+
+  constructor(message: string, status: number, code?: number, requestId?: string) {
+    super(message);
+    this.name = "TarjumanApiError";
+    this.status = status;
+    this.code = code;
+    this.requestId = requestId;
+  }
+}
 
 export type TranslateRequest = {
   text: string;
@@ -56,11 +71,13 @@ export class TarjumanClient {
   private apiKey?: string;
   private token?: string;
   private fetchImpl: typeof fetch;
+  private timeoutMs: number;
 
   constructor(opts: TarjumanClientOptions) {
     this.baseUrl = opts.baseUrl.replace(/\/$/, "");
     this.apiKey = opts.apiKey;
     this.token = opts.token;
+    this.timeoutMs = opts.timeoutMs ?? 60000;
     this.fetchImpl = opts.fetchImpl || fetch;
   }
 
@@ -72,13 +89,19 @@ export class TarjumanClient {
   }
 
   private async request<T>(path: string, init?: RequestInit): Promise<T> {
-    const res = await this.fetchImpl(`${this.baseUrl}${path}`, { ...init, headers: this.headers(init?.headers) });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const msg = (data as any)?.error?.message || `Request failed (${res.status})`;
-      throw new Error(msg);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    try {
+      const res = await this.fetchImpl(`${this.baseUrl}${path}`, { ...init, headers: this.headers(init?.headers), signal: controller.signal });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = (data as any)?.error ?? {};
+        throw new TarjumanApiError(err.message || `Request failed (${res.status})`, res.status, err.code, err.request_id);
+      }
+      return data as T;
+    } finally {
+      clearTimeout(timer);
     }
-    return data as T;
   }
 
   health() { return this.request<{ok:boolean;service:string;version:string}>("/health"); }
@@ -86,6 +109,8 @@ export class TarjumanClient {
   models() { return this.request<Array<{id:string;kind:string;installed:boolean}>>("/v1/models"); }
   translate(body: TranslateRequest) { return this.request<TranslateResponse>("/v1/translate", { method: "POST", body: JSON.stringify(body) }); }
   summarize(body: { meeting_id?: string; text?: string; language?: string }) { return this.request<{ meeting_id: string | null; summary: string; action_items: string[] }>("/v1/summarize", { method: "POST", body: JSON.stringify(body) }); }
+  enqueueJob(body: { kind: "translate" | "transcribe" | "summarize" | "audio" | "batch"; meeting_id?: string; input?: Record<string, unknown>; idempotency_key?: string }) { return this.request<{ id: string; kind: string; status: string; progress: number }>("/v1/jobs", { method: "POST", body: JSON.stringify(body) }); }
+  cancelJob(id: string) { return this.request<{ id: string; status: string }>(`/v1/jobs/${id}/cancel`, { method: "POST" }); }
   getJob(id: string) { return this.request<{ id: string; kind: string; status: string; meeting_id: string | null; input: Record<string, unknown>; output: Record<string, unknown>; error: string }>(`/v1/jobs/${id}`); }
   register(body: { email: string; password: string; name?: string; workspace_name?: string }) { return this.request<{ user: AuthUser; tokens: AuthTokens }>("/v1/auth/register", { method: "POST", body: JSON.stringify(body) }); }
   login(body: { email: string; password: string; workspace_slug?: string }) { return this.request<AuthTokens>("/v1/auth/login", { method: "POST", body: JSON.stringify(body) }); }

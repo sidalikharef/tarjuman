@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added API authentication: registration, login, JWT access tokens, refresh rotation and revocation, Argon2id passwords, workspace membership, API key management and tenant isolation.
+- Added Celery background jobs on Redis with progress, bounded retries, cancellation, idempotency keys and durable job metadata.
+- Added the Expo mobile app (`apps/mobile`) with auth, meeting library, microphone recording, offline upload queue, playback, transcript, translation and notes.
+- Added shared SDK contracts, monorepo CI workflows, API deployment and mobile development docs.
+
 - Wired desktop meeting start/pause/resume/stop to the real Cicada listen engine over JSON-RPC (Pulse/PipeWire mic/system capture, real transcript/translation/recording finalization, engine events).
 - Added engine audio device enumeration and local AI worker fallback for Marian translation models via the Linux AI venv.
 - Desktop meeting view now shows live engine status/level, source selection, and transcript/translation refresh from real engine events.

@@ -1,0 +1,85 @@
+name: Monorepo CI
+
+on:
+  pull_request:
+  push:
+    branches: [feat/modern-monorepo, main]
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @tarjuman/web typecheck
+      - run: pnpm --filter @tarjuman/web build
+
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @tarjuman/mobile typecheck
+      - run: pnpm --filter @tarjuman/sdk-js typecheck
+      - run: cd apps/mobile && pnpm dlx expo-doctor
+      - run: pnpm --filter @tarjuman/mobile export
+
+  api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: tarjuman
+          POSTGRES_USER: tarjuman
+          POSTGRES_PASSWORD: tarjuman
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U tarjuman -d tarjuman"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TARJUMAN_API_DATABASE_URL: postgresql+psycopg://tarjuman:tarjuman@localhost:5432/tarjuman
+      TARJUMAN_API_REDIS_URL: redis://localhost:6379/0
+      TARJUMAN_API_AUTH_MODE: apikey
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ./apps/api pytest pytest-asyncio
+      - run: cd apps/api && alembic upgrade head
+      - run: pytest -q apps/api/tests/test_auth.py apps/api/tests/test_api_basic.py
+
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest
+      - run: python -m pytest -q apps/engine/tests
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f apps/api/Dockerfile -t tarjuman-api:ci .
+      - run: docker build -f apps/web/Dockerfile -t tarjuman-web:ci .

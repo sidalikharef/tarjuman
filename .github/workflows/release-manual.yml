@@ -1,0 +1,48 @@
+name: Manual release and deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "What to publish"
+        required: true
+        type: choice
+        options: [web, api, desktop-linux, desktop-windows, desktop-macos, mobile]
+      dry_run:
+        description: "Build only, do not publish"
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Build web
+        if: inputs.target == 'web'
+        run: docker build -f apps/web/Dockerfile -t tarjuman-web:release .
+      - name: Build API
+        if: inputs.target == 'api'
+        run: docker build -f apps/api/Dockerfile -t tarjuman-api:release .
+      - name: Build mobile bundles
+        if: inputs.target == 'mobile'
+        run: pnpm --filter @tarjuman/mobile export
+      - name: Build desktop Linux
+        if: inputs.target == 'desktop-linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
+          pnpm --filter @tarjuman/desktop tauri:build
+      - name: Note
+        run: |
+          echo "Target: ${{ inputs.target }}"
+          echo "Dry run: ${{ inputs.dry_run }}"
+          echo "Publishing requires an operator with release credentials; this workflow only builds."
