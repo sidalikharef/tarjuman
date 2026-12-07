@@ -21,7 +21,7 @@ export function NotesEditor({ value, onChange, onSave, saving, placeholder, labe
     extensions: [StarterKit, Placeholder.configure({ placeholder: placeholder || "AI notes will appear here. You can edit them..." })],
     content: value || "",
     editorProps: {
-      attributes: { class: "prose prose-invert max-w-none min-h-[320px] px-4 py-3 text-sm leading-6 focus:outline-none" },
+      attributes: { class: "max-w-none min-h-[320px] px-4 py-3 text-sm leading-6 focus:outline-none text-foreground" },
     },
     onUpdate: ({ editor: e }) => onChange(e.getText({ blockSeparator: "\n\n" })),
   });
@@ -35,15 +35,15 @@ export function NotesEditor({ value, onChange, onSave, saving, placeholder, labe
   }, [value, editor]);
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2 border-b px-3 py-2">
+    <div className="flex h-full flex-col bg-card text-foreground">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2 bg-card">
         <Button size="sm" variant="secondary" onClick={() => editor?.chain().focus().toggleBold().run()}>{l.bold}</Button>
         <Button size="sm" variant="secondary" onClick={() => editor?.chain().focus().toggleBulletList().run()}>{l.bullets}</Button>
         <Button size="sm" variant="secondary" onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}>{l.heading}</Button>
         <div className="ml-auto" />
         <Button size="sm" onClick={onSave} disabled={!!saving}>{saving ? l.saving : l.save}</Button>
       </div>
-      <div className="flex-1 overflow-auto bg-card/20">
+      <div className="flex-1 overflow-auto bg-background">
         <EditorContent editor={editor} />
       </div>
     </div>

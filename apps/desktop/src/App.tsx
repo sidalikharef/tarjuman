@@ -63,7 +63,7 @@ function fmtDuration(seconds?: number) {
   return `${m}:${String(s).padStart(2,"0")}`;
 }
 function StatusBadge({ state }: { state: string }) {
-  const map: Record<string,string> = { recording:"bg-red-500/10 text-red-300 border-red-500/30", paused:"bg-amber-500/10 text-amber-300 border-amber-500/30", completed:"bg-emerald-500/10 text-emerald-300 border-emerald-500/30", draft:"bg-white/5 text-muted-foreground border-border", processing:"bg-blue-500/10 text-blue-300 border-blue-500/30", failed:"bg-destructive/10 text-red-300 border-destructive/30", interrupted:"bg-amber-500/10 text-amber-300 border-amber-500/30" };
+  const map: Record<string,string> = { recording:"bg-red-500/10 text-destructive border-red-500/30", paused:"bg-amber-500/10 text-amber-300 border-amber-500/30", completed:"bg-emerald-500/10 text-success border-emerald-500/30", draft:"bg-white/5 text-muted-foreground border-border", processing:"bg-blue-500/10 text-blue-300 border-blue-500/30", failed:"bg-destructive/10 text-destructive border-destructive/30", interrupted:"bg-amber-500/10 text-amber-300 border-amber-500/30" };
   const { t } = useT();
   const label = t(`status.${state}`) || state;
   return <Badge variant="outline" className={cn("capitalize font-medium", map[state] || "")}>{label}</Badge>;
@@ -106,43 +106,43 @@ function NewMeetingDialog({ onCreated }: { onCreated: (m: Meeting, start: boolea
   });
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild><Button className="w-full justify-start gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-[0_0_0_1px_rgba(139,92,246,.35)]"><Plus className="size-4"/>{t("app.newMeeting")}</Button></DialogTrigger>
-      <DialogContent className="sm:max-w-2xl bg-[#191A2C] border-[#2A2B42] text-foreground">
+      <DialogTrigger asChild><Button className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-[0_0_0_1px_rgba(139,92,246,.35)]"><Plus className="size-4"/>{t("app.newMeeting")}</Button></DialogTrigger>
+      <DialogContent className="sm:max-w-2xl bg-card border-border text-card-foreground">
         <DialogHeader>
           <DialogTitle>{t("new.title")}</DialogTitle>
           <DialogDescription>{t("new.desc")}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-2 sm:grid-cols-2">
-          <div className="space-y-2 sm:col-span-2"><Label>{t("new.meetingTitle")}</Label><Input value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder={t("new.meetingTitlePh")} className="bg-[#121321] border-[#2A2B42]" /></div>
-          <div className="space-y-2 sm:col-span-2"><Label>{t("new.description")}</Label><Textarea value={form.description} onChange={e=>setForm({...form,description:e.target.value})} placeholder={t("new.descriptionPh")} className="bg-[#121321] border-[#2A2B42]" /></div>
+          <div className="space-y-2 sm:col-span-2"><Label>{t("new.meetingTitle")}</Label><Input value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder={t("new.meetingTitlePh")} className="bg-background border-input" /></div>
+          <div className="space-y-2 sm:col-span-2"><Label>{t("new.description")}</Label><Textarea value={form.description} onChange={e=>setForm({...form,description:e.target.value})} placeholder={t("new.descriptionPh")} className="bg-background border-input" /></div>
           <div className="space-y-2"><Label>{t("new.source")}</Label>
-            <Select value={form.sourceLanguage} onValueChange={v=>setForm({...form,sourceLanguage:v})}><SelectTrigger className="bg-[#121321] border-[#2A2B42]"><SelectValue/></SelectTrigger><SelectContent>
+            <Select value={form.sourceLanguage} onValueChange={v=>setForm({...form,sourceLanguage:v})}><SelectTrigger className="bg-background border-input"><SelectValue/></SelectTrigger><SelectContent>
               <SelectItem value="auto">{t("new.auto")}</SelectItem><SelectItem value="en">English</SelectItem><SelectItem value="ar">العربية</SelectItem><SelectItem value="fr">Français</SelectItem><SelectItem value="it">Italiano</SelectItem><SelectItem value="zh">简体中文</SelectItem><SelectItem value="ar-dz">Darija (experimental)</SelectItem>
             </SelectContent></Select>
           </div>
           <div className="space-y-2"><Label>{t("new.target")}</Label>
-            <Select value={form.targetLanguage} onValueChange={v=>setForm({...form,targetLanguage:v})}><SelectTrigger className="bg-[#121321] border-[#2A2B42]"><SelectValue/></SelectTrigger><SelectContent>
+            <Select value={form.targetLanguage} onValueChange={v=>setForm({...form,targetLanguage:v})}><SelectTrigger className="bg-background border-input"><SelectValue/></SelectTrigger><SelectContent>
               <SelectItem value="en">English</SelectItem><SelectItem value="ar">Arabic</SelectItem><SelectItem value="fr">French</SelectItem><SelectItem value="it">Italian</SelectItem><SelectItem value="zh">Chinese</SelectItem>
             </SelectContent></Select>
           </div>
           <div className="space-y-2"><Label>{t("new.summary")}</Label>
-            <Select value={form.summaryLanguage} onValueChange={v=>setForm({...form,summaryLanguage:v})}><SelectTrigger className="bg-[#121321] border-[#2A2B42]"><SelectValue/></SelectTrigger><SelectContent>
+            <Select value={form.summaryLanguage} onValueChange={v=>setForm({...form,summaryLanguage:v})}><SelectTrigger className="bg-background border-input"><SelectValue/></SelectTrigger><SelectContent>
               <SelectItem value="default">{t("new.default")}</SelectItem><SelectItem value="source">{t("new.sourceLangValue")}</SelectItem><SelectItem value="en">English</SelectItem><SelectItem value="ar">العربية</SelectItem><SelectItem value="fr">Français</SelectItem>
             </SelectContent></Select>
           </div>
           <div className="space-y-2"><Label>{t("new.provider")}</Label>
-            <Select value={form.providerMode} onValueChange={v=>setForm({...form,providerMode:v})}><SelectTrigger className="bg-[#121321] border-[#2A2B42]"><SelectValue/></SelectTrigger><SelectContent>
+            <Select value={form.providerMode} onValueChange={v=>setForm({...form,providerMode:v})}><SelectTrigger className="bg-background border-input"><SelectValue/></SelectTrigger><SelectContent>
               <SelectItem value="local">{t("new.local")}</SelectItem><SelectItem value="cloud">{t("new.cloud")}</SelectItem><SelectItem value="hybrid">{t("new.hybrid")}</SelectItem>
             </SelectContent></Select>
           </div>
           <div className="space-y-2"><Label>{t("new.audioSource")}</Label>
-            <Select value={form.sourceKind} onValueChange={v=>setForm({...form,sourceKind:v})}><SelectTrigger className="bg-[#121321] border-[#2A2B42]"><SelectValue/></SelectTrigger><SelectContent>
+            <Select value={form.sourceKind} onValueChange={v=>setForm({...form,sourceKind:v})}><SelectTrigger className="bg-background border-input"><SelectValue/></SelectTrigger><SelectContent>
               <SelectItem value="microphone">{t("new.mic")}</SelectItem><SelectItem value="system">{t("new.system")}</SelectItem>
               <SelectItem value="both">{t("new.both")}</SelectItem>
             </SelectContent></Select>
           </div>
-          <div className="flex items-center justify-between rounded-lg border border-[#2A2B42] bg-[#121321] p-3"><div><div className="text-sm font-medium">{t("new.recordAudio")}</div><div className="text-xs text-muted-foreground">{t("new.recordAudioDesc")}</div></div><Switch checked={form.recordAudio} onCheckedChange={v=>setForm({...form,recordAudio:v})}/></div>
-          <div className="flex items-center justify-between rounded-lg border border-[#2A2B42] bg-[#121321] p-3"><div><div className="text-sm font-medium">{t("new.liveTranslation")}</div><div className="text-xs text-muted-foreground">{t("new.liveTranslationDesc")}</div></div><Switch checked={form.liveTranslation} onCheckedChange={v=>setForm({...form,liveTranslation:v})}/></div>
+          <div className="flex items-center justify-between rounded-lg border border-border bg-background p-3"><div><div className="text-sm font-medium">{t("new.recordAudio")}</div><div className="text-xs text-muted-foreground">{t("new.recordAudioDesc")}</div></div><Switch checked={form.recordAudio} onCheckedChange={v=>setForm({...form,recordAudio:v})}/></div>
+          <div className="flex items-center justify-between rounded-lg border border-border bg-background p-3"><div><div className="text-sm font-medium">{t("new.liveTranslation")}</div><div className="text-xs text-muted-foreground">{t("new.liveTranslationDesc")}</div></div><Switch checked={form.liveTranslation} onCheckedChange={v=>setForm({...form,liveTranslation:v})}/></div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={()=>setOpen(false)}>{t("new.cancel")}</Button>
@@ -157,10 +157,10 @@ function NewMeetingDialog({ onCreated }: { onCreated: (m: Meeting, start: boolea
 function MeetingTable({ meetings, onOpen, onAction }: { meetings: Meeting[]; onOpen:(m:Meeting)=>void; onAction:(action:string,m:Meeting)=>void }) {
   const { t } = useT();
   return (
-    <div className="rounded-xl border border-[#2A2B42] bg-[#15162A]/70 overflow-hidden">
+    <div className="rounded-xl border border-border bg-card overflow-hidden">
       <Table>
         <TableHeader>
-          <TableRow className="hover:bg-transparent border-[#2A2B42]">
+          <TableRow className="hover:bg-transparent border-border">
             <TableHead>{t("meetings.colTitle")}</TableHead><TableHead>{t("meetings.colDate")}</TableHead><TableHead>{t("meetings.colDuration")}</TableHead><TableHead>{t("meetings.colLang")}</TableHead><TableHead>{t("meetings.colStatus")}</TableHead><TableHead className="w-10"></TableHead>
           </TableRow>
         </TableHeader>
@@ -168,7 +168,7 @@ function MeetingTable({ meetings, onOpen, onAction }: { meetings: Meeting[]; onO
           {meetings.length === 0 ? (
             <TableRow><TableCell colSpan={6} className="h-40 text-center text-muted-foreground">{t("meetings.empty")}</TableCell></TableRow>
           ) : meetings.map(m => (
-            <TableRow key={m.id} className="cursor-pointer border-[#2A2B42]" onClick={()=>onOpen(m)}>
+            <TableRow key={m.id} className="cursor-pointer border-border" onClick={()=>onOpen(m)}>
               <TableCell className="font-medium"><div className="flex items-center gap-2">{m.favorite ? <Star className="size-3.5 fill-primary text-primary"/> : null}<span className="truncate">{m.title}</span></div></TableCell>
               <TableCell className="text-muted-foreground">{new Date(m.startedAt).toLocaleString()}</TableCell>
               <TableCell className="text-muted-foreground">{fmtDuration(m.duration)}</TableCell>
@@ -176,8 +176,8 @@ function MeetingTable({ meetings, onOpen, onAction }: { meetings: Meeting[]; onO
               <TableCell><StatusBadge state={m.state}/></TableCell>
               <TableCell onClick={(e)=>e.stopPropagation()}>
                 <DropdownMenu>
-                  <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-8"><span className="sr-only">{t("common.open")}</span><span className="text-muted-foreground">…</span></Button></DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="bg-[#191A2C] border-[#2A2B42]">
+                  <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-8 text-foreground"><span className="sr-only">{t("common.open")}</span>…</Button></DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="bg-popover border-border">
                     <DropdownMenuItem onClick={()=>onAction("favorite",m)}><Star className="mr-2 size-4"/>{m.favorite?t("meetings.unfavorite"):t("meetings.favorite")}</DropdownMenuItem>
                     <DropdownMenuItem onClick={()=>onAction("trash",m)}><Trash2 className="mr-2 size-4"/>{t("meetings.trash")}</DropdownMenuItem>
                     {m.deleted ? <DropdownMenuItem onClick={()=>onAction("restore",m)}><Play className="mr-2 size-4"/>{t("meetings.restore")}</DropdownMenuItem> : null}
@@ -203,7 +203,7 @@ function Overview() {
   const minutes = Math.round(active.reduce((a,m)=>a+(m.duration||0),0)/60);
   const recent = active.slice(0, 8);
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0">
       <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">{t("overview.title")}</h1>
@@ -218,14 +218,14 @@ function Overview() {
           {label:t("overview.engine"), value:health?.ok?t("overview.engineOnline"):t("overview.engineOffline"), note:health?.version ? `v${health.version}` : t("overview.engineNote")},
           {label:t("overview.mode"), value:isBrowserPreview()?t("overview.modePreview"):t("overview.modeDesktop"), note:isBrowserPreview()?t("overview.modePreviewNote"):t("overview.modeDesktopNote")},
         ].map((c)=>(
-          <Card key={c.label} className="bg-[#15162A]/80 border-[#2A2B42] shadow-none">
+          <Card key={c.label} className="bg-card border-border shadow-none">
             <CardHeader className="pb-2"><CardDescription>{c.label}</CardDescription><CardTitle className="text-3xl">{c.value}</CardTitle></CardHeader>
             <CardContent><div className="text-xs text-muted-foreground">{c.note}</div></CardContent>
           </Card>
         ))}
       </div>
       <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
-        <Card className="bg-[#15162A]/80 border-[#2A2B42] shadow-none">
+        <Card className="bg-card border-border shadow-none">
           <CardHeader><CardTitle>{t("overview.recent")}</CardTitle><CardDescription>{t("overview.subtitle")}</CardDescription></CardHeader>
           <CardContent>
             <MeetingTable meetings={recent} onOpen={(m)=>nav(`/meetings/${m.id}`)} onAction={async (action,m)=>{
@@ -238,12 +238,12 @@ function Overview() {
             }} />
           </CardContent>
         </Card>
-        <Card className="bg-[#15162A]/80 border-[#2A2B42] shadow-none">
+        <Card className="bg-card border-border shadow-none">
           <CardHeader><CardTitle>{t("nav.settings")}</CardTitle><CardDescription>{t("settings.runtimeDesc")}</CardDescription></CardHeader>
           <CardContent className="space-y-3 text-sm text-muted-foreground">
-            <div className="rounded-lg border border-[#2A2B42] bg-[#10111C] p-4">{t("settings.interfaceDesc")}</div>
-            <div className="rounded-lg border border-[#2A2B42] bg-[#10111C] p-4">{t("settings.aiDesc")}</div>
-            <div className="rounded-lg border border-[#2A2B42] bg-[#10111C] p-4">{t("overview.engine")}: <span className={health?.ok?"text-emerald-300":"text-red-300"}>{health?.ok?t("overview.engineOnline"):t("overview.engineOffline")}</span>.</div>
+            <div className="rounded-lg border border-border bg-background p-4">{t("settings.interfaceDesc")}</div>
+            <div className="rounded-lg border border-border bg-background p-4">{t("settings.aiDesc")}</div>
+            <div className="rounded-lg border border-border bg-background p-4">{t("overview.engine")}: <span className={health?.ok?"text-success":"text-destructive"}>{health?.ok?t("overview.engineOnline"):t("overview.engineOffline")}</span>.</div>
           </CardContent>
         </Card>
       </div>
@@ -275,7 +275,7 @@ function MeetingsPage({ filter }: { filter?: "favorites"|"trash" }) {
         <div><h1 className="text-3xl font-semibold tracking-tight">{title}</h1><p className="text-sm text-muted-foreground mt-1">{t("meetings.subtitle")}</p></div>
         {filter!=="trash" ? <NewMeetingDialog onCreated={(m)=>nav(`/meetings/${m.id}`)}/> : null}
       </div>
-      <div className="flex items-center gap-2"><div className="relative w-full max-w-sm"><Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><Input value={q} onChange={e=>setQ(e.target.value)} placeholder={t("app.search")} className="pl-9 bg-[#15162A] border-[#2A2B42]" /></div></div>
+      <div className="flex items-center gap-2"><div className="relative w-full max-w-sm"><Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><Input value={q} onChange={e=>setQ(e.target.value)} placeholder={t("app.search")} className="pl-9 bg-card border-input" /></div></div>
       <MeetingTable meetings={rows} onOpen={(m)=>nav(`/meetings/${m.id}`)} onAction={action} />
     </div>
   );
@@ -351,7 +351,7 @@ function MeetingDetail() {
         <div className="flex items-center gap-2 flex-wrap">
           {(meeting.state==="draft" || meeting.state==="interrupted" || meeting.state==="failed") ? (
             <Select value={sourceKind} onValueChange={setSourceKind}>
-              <SelectTrigger className="w-[190px] bg-[#15162A] border-[#2A2B42]"><SelectValue placeholder={t("new.audioSource")}/></SelectTrigger>
+              <SelectTrigger className="w-[190px] bg-card border-input"><SelectValue placeholder={t("new.audioSource")}/></SelectTrigger>
               <SelectContent>
                 <SelectItem value="microphone">{t("new.mic")}</SelectItem>
                 <SelectItem value="system">{t("new.system")}</SelectItem>
@@ -359,42 +359,42 @@ function MeetingDetail() {
               </SelectContent>
             </Select>
           ) : null}
-          {meeting.state==="recording" ? <Button variant="outline" className="border-[#2A2B42] bg-[#15162A]" onClick={()=>mutate("meetings.pause",{id},t("live.paused"))}><Pause className="size-4 mr-2"/>{t("live.pause")}</Button> : null}
+          {meeting.state==="recording" ? <Button variant="outline" className="border-input bg-card" onClick={()=>mutate("meetings.pause",{id},t("live.paused"))}><Pause className="size-4 mr-2"/>{t("live.pause")}</Button> : null}
           {(meeting.state==="paused" || meeting.state==="draft" || meeting.state==="interrupted" || meeting.state==="failed") ? <Button onClick={()=>mutate(meeting.state==="paused"?"meetings.resume":"meetings.start",{id, sourceKind}, meeting.state==="paused"?t("live.recording"):t("live.recording"))}><Play className="size-4 mr-2"/>{meeting.state==="paused"?t("live.resume"):t("live.start")}</Button> : null}
           {(meeting.state==="recording"||meeting.state==="paused") ? <Button variant="destructive" onClick={()=>mutate("meetings.stop",{id},t("status.completed"))}><Square className="size-4 mr-2"/>{t("live.stop")}</Button> : null}
-          <Button variant="outline" className="border-[#2A2B42] bg-[#15162A]" onClick={async()=>{ try { await engine.request('notes.generate', {meetingId:id}); toast.success(t("detail.generating")); } catch(e:any){ toast.error(e?.message||t("common.error")); } }}><Wand2 className="size-4 mr-2"/>{t("detail.generateNotes")}</Button>
+          <Button variant="outline" className="border-input bg-card" onClick={async()=>{ try { await engine.request('notes.generate', {meetingId:id}); toast.success(t("detail.generating")); } catch(e:any){ toast.error(e?.message||t("common.error")); } }}><Wand2 className="size-4 mr-2"/>{t("detail.generateNotes")}</Button>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[#2A2B42] bg-[#121325]/80 overflow-hidden min-h-[640px]">
-        <div className="border-b border-[#2A2B42] px-4 py-3 flex items-center justify-between gap-4 bg-[#14152A]/90">
+      <div className="rounded-2xl border border-border bg-card/60 overflow-hidden min-h-[640px]">
+        <div className="border-b border-border px-4 py-3 flex items-center justify-between gap-4 bg-card">
           <div className="flex items-center gap-2 text-sm text-muted-foreground"><Languages className="size-4 text-primary"/> {t("live.title")}</div>
           <div className="text-xs text-muted-foreground">{transcriptRows.length} / {translationRows.length}</div>
         </div>
-        <PanelGroup direction="horizontal">
+        <PanelGroup direction="horizontal" className="min-w-0">
           <Panel defaultSize={34} minSize={22}>
-            <div className="h-full min-h-[560px] flex flex-col border-r border-[#2A2B42]">
-              <div className="px-4 py-3 border-b border-[#2A2B42] flex items-center justify-between"><div className="font-medium text-sm">{t("detail.transcript")}</div><div className="text-xs text-muted-foreground">—</div></div>
+            <div className="h-full min-h-[560px] flex flex-col border-r border-border">
+              <div className="px-4 py-3 border-b border-border flex items-center justify-between bg-card/60"><div className="font-medium text-sm">{t("detail.transcript")}</div><div className="text-xs text-muted-foreground">—</div></div>
               <div className="flex-1 overflow-auto p-4 space-y-3">
                 {transcriptRows.length===0 ? <div className="h-full min-h-[420px] flex items-center justify-center text-center"><div><Mic className="size-8 text-muted-foreground/40 mx-auto mb-3"/><div className="text-sm font-medium">{t("detail.noTranscript")}</div><div className="text-xs text-muted-foreground mt-1 max-w-xs">{t("live.noTranscript")}</div></div></div>
-                : transcriptRows.map((l:any)=>(<button key={l.id} onClick={()=>{ setSeekTo(Number(l.t||0)); setActiveSegmentId(l.id); }} className={cn("w-full text-left rounded-xl border p-3 transition-colors", activeSegmentId === l.id ? "bg-primary/10 border-primary/30" : "bg-[#17182B] border-[#2A2B42] hover:bg-[#1C1D33]")}> <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1.5"><span className="font-mono text-primary/90" dir="ltr">{fmtStamp(l.t)}</span><Badge variant="outline" className="capitalize text-[10px] border-[#3A3B55] bg-transparent">{l.speaker||"speaker"}</Badge></div><div className="text-sm leading-6 text-[#ECECF5]">{l.src}</div></button>))}
+                : transcriptRows.map((l:any)=>(<button key={l.id} onClick={()=>{ setSeekTo(Number(l.t||0)); setActiveSegmentId(l.id); }} className={cn("w-full text-left rounded-xl border p-3 transition-colors", activeSegmentId === l.id ? "bg-primary/10 border-primary/30" : "bg-[#17182B] border-border hover:bg-[#1C1D33]")}> <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1.5"><span className="font-mono text-primary" dir="ltr">{fmtStamp(l.t)}</span><Badge variant="outline" className="capitalize text-[10px] border-border bg-transparent">{l.speaker||"speaker"}</Badge></div><div className="text-sm leading-6 text-foreground">{l.src}</div></button>))}
               </div>
             </div>
           </Panel>
-          <PanelResizeHandle className="w-px bg-[#2A2B42] hover:bg-primary/50 transition-colors" />
+          <PanelResizeHandle className="w-px bg-border hover:bg-primary/50 transition-colors" />
           <Panel defaultSize={33} minSize={22}>
-            <div className="h-full min-h-[560px] flex flex-col border-r border-[#2A2B42]">
-              <div className="px-4 py-3 border-b border-[#2A2B42] flex items-center justify-between"><div className="font-medium text-sm">{t("detail.translation")}</div><div className="text-xs text-muted-foreground">{meeting.targetLanguage || "—"}</div></div>
+            <div className="h-full min-h-[560px] flex flex-col border-r border-border">
+              <div className="px-4 py-3 border-b border-border flex items-center justify-between bg-card/60"><div className="font-medium text-sm">{t("detail.translation")}</div><div className="text-xs text-muted-foreground">{meeting.targetLanguage || "—"}</div></div>
               <div className="flex-1 overflow-auto p-4 space-y-3">
                 {translationRows.length===0 ? <div className="h-full min-h-[420px] flex items-center justify-center text-center"><div><Languages className="size-8 text-muted-foreground/40 mx-auto mb-3"/><div className="text-sm font-medium">{t("detail.noTranslation")}</div><div className="text-xs text-muted-foreground mt-1 max-w-xs">{t("live.noTranslation")}</div></div></div>
-                : translationRows.map((l:any)=>(<button key={l.id} onClick={()=>{ setSeekTo(Number(l.t||0)); setActiveSegmentId(l.id); }} className={cn("w-full text-left rounded-xl border p-3 transition-colors", activeSegmentId === l.id ? "bg-primary/10 border-primary/30" : "bg-[#17182B] border-[#2A2B42] hover:bg-[#1C1D33]")}><div className="flex items-center gap-2 text-xs text-muted-foreground mb-1.5"><span className="font-mono text-primary/90" dir="ltr">{fmtStamp(l.t)}</span>{l.dstLang ? <Badge variant="outline" className="text-[10px] border-[#3A3B55] bg-transparent">{l.dstLang}</Badge> : null}</div><div className="text-sm leading-6 text-[#ECECF5]">{l.dst}</div></button>))}
+                : translationRows.map((l:any)=>(<button key={l.id} onClick={()=>{ setSeekTo(Number(l.t||0)); setActiveSegmentId(l.id); }} className={cn("w-full text-left rounded-xl border p-3 transition-colors", activeSegmentId === l.id ? "bg-primary/10 border-primary/30" : "bg-[#17182B] border-border hover:bg-[#1C1D33]")}><div className="flex items-center gap-2 text-xs text-muted-foreground mb-1.5"><span className="font-mono text-primary" dir="ltr">{fmtStamp(l.t)}</span>{l.dstLang ? <Badge variant="outline" className="text-[10px] border-border bg-transparent">{l.dstLang}</Badge> : null}</div><div className="text-sm leading-6 text-foreground">{l.dst}</div></button>))}
               </div>
             </div>
           </Panel>
-          <PanelResizeHandle className="w-px bg-[#2A2B42] hover:bg-primary/50 transition-colors" />
+          <PanelResizeHandle className="w-px bg-border hover:bg-primary/50 transition-colors" />
           <Panel defaultSize={33} minSize={22}>
             <div className="h-full min-h-[560px] flex flex-col">
-              <div className="px-4 py-3 border-b border-[#2A2B42] flex items-center justify-between"><div className="font-medium text-sm">{t("detail.notes")}</div><div className="text-xs text-muted-foreground">{t("common.save")}</div></div>
+              <div className="px-4 py-3 border-b border-border flex items-center justify-between bg-card/60"><div className="font-medium text-sm">{t("detail.notes")}</div><div className="text-xs text-muted-foreground">{t("common.save")}</div></div>
               <div className="flex-1 min-h-0">
                 <NotesEditor value={notesDraft} onChange={setNotesDraft} saving={savingNotes} placeholder={t("detail.notesPlaceholder")} labels={{bold:t("detail.bold"),bullets:t("detail.bullets"),heading:t("detail.heading"),save:t("detail.saveNotes"),saving:t("detail.savingNotes")}} onSave={async()=>{
                   setSavingNotes(true);
@@ -406,7 +406,7 @@ function MeetingDetail() {
             </div>
           </Panel>
         </PanelGroup>
-        <div className="border-t border-[#2A2B42] bg-[#10111D] p-4">
+        <div className="border-t border-border bg-card p-4">
           <div className="flex items-center justify-between gap-3 mb-3">
             <div className="text-sm font-medium">{t("detail.playback")}</div>
             <div className="text-xs text-muted-foreground">{meeting.audioPath ? "Audio" : "—"}</div>
@@ -416,10 +416,10 @@ function MeetingDetail() {
             if (closest) setActiveSegmentId((prev)=> prev===closest.id ? prev : closest.id);
           }} />
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" className="border-[#2A2B42] bg-[#15162A]" onClick={async()=>{
+            <Button variant="outline" size="sm" className="border-input bg-card" onClick={async()=>{
               try { const p = `/tmp/tarjuman-export-${meeting.id}.md`; await engine.request('meetings.export', {id: meeting.id, format:'markdown', path: p}); toast.success(p); } catch(e:any) { toast.error(e?.message||t("common.error")); }
             }}><Download className="size-4 mr-2"/>{t("detail.exportMd")}</Button>
-            <Button variant="outline" size="sm" className="border-[#2A2B42] bg-[#15162A]" onClick={()=>nav('/settings')}><Settings className="size-4 mr-2"/>{t("nav.settings")}</Button>
+            <Button variant="outline" size="sm" className="border-input bg-card" onClick={()=>nav('/settings')}><Settings className="size-4 mr-2"/>{t("nav.settings")}</Button>
           </div>
         </div>
       </div>
@@ -439,9 +439,9 @@ function LiveMeeting() {
         <p className="text-sm text-muted-foreground mt-1">{t("live.subtitle")}</p>
       </div>
       {active ? (
-        <Card className="bg-[#15162A]/80 border-[#2A2B42]"><CardHeader><CardTitle>{t("live.recording")}</CardTitle><CardDescription>{active.title}</CardDescription></CardHeader><CardContent className="flex items-center justify-between gap-4"><div className="flex items-center gap-3"><StatusBadge state={active.state}/><div className="text-sm text-muted-foreground">{fmtDuration(active.duration)}</div></div><Button onClick={()=>nav(`/meetings/${active.id}`)}>{t("common.open")}</Button></CardContent></Card>
+        <Card className="bg-card border-border"><CardHeader><CardTitle>{t("live.recording")}</CardTitle><CardDescription>{active.title}</CardDescription></CardHeader><CardContent className="flex items-center justify-between gap-4"><div className="flex items-center gap-3"><StatusBadge state={active.state}/><div className="text-sm text-muted-foreground">{fmtDuration(active.duration)}</div></div><Button onClick={()=>nav(`/meetings/${active.id}`)}>{t("common.open")}</Button></CardContent></Card>
       ) : (
-        <Card className="bg-[#15162A]/80 border-[#2A2B42]"><CardContent className="py-16 flex flex-col items-center justify-center text-center gap-4"><div className="size-16 rounded-full bg-primary/15 border border-primary/30 flex items-center justify-center"><Mic className="size-7 text-primary"/></div><div><div className="text-lg font-medium">{t("live.noActive")}</div><div className="text-sm text-muted-foreground mt-1">{t("live.select")}</div></div><NewMeetingDialog onCreated={(m)=>nav(`/meetings/${m.id}`)} /></CardContent></Card>
+        <Card className="bg-card border-border"><CardContent className="py-16 flex flex-col items-center justify-center text-center gap-4"><div className="size-16 rounded-full bg-primary/15 border border-primary/30 flex items-center justify-center"><Mic className="size-7 text-primary"/></div><div><div className="text-lg font-medium">{t("live.noActive")}</div><div className="text-sm text-muted-foreground mt-1">{t("live.select")}</div></div><NewMeetingDialog onCreated={(m)=>nav(`/meetings/${m.id}`)} /></CardContent></Card>
       )}
     </div>
   );
@@ -470,10 +470,10 @@ function SettingsPage() {
         <p className="text-sm text-muted-foreground mt-1">{t("settings.subtitle")}</p>
       </div>
       <div className="grid gap-4 xl:grid-cols-2">
-        <Card className="bg-[#15162A]/80 border-[#2A2B42]"><CardHeader><CardTitle>{t("settings.interface")}</CardTitle><CardDescription>{t("settings.interfaceDesc")}</CardDescription></CardHeader><CardContent className="space-y-4">
+        <Card className="bg-card border-border"><CardHeader><CardTitle>{t("settings.interface")}</CardTitle><CardDescription>{t("settings.interfaceDesc")}</CardDescription></CardHeader><CardContent className="space-y-4">
           <div className="space-y-2"><Label>{t("settings.uiLanguage")}</Label>
             <Select value={locale} onValueChange={(v)=>{ setLocale(v as any); toast.success(t("settings.saved")); }}>
-              <SelectTrigger className="bg-[#121321] border-[#2A2B42]"><SelectValue/></SelectTrigger>
+              <SelectTrigger className="bg-background border-input"><SelectValue/></SelectTrigger>
               <SelectContent>
                 {desktopLocales.map((l)=>(<SelectItem key={l} value={l}>{desktopLocaleMeta[l].nativeName}</SelectItem>))}
               </SelectContent>
@@ -482,32 +482,32 @@ function SettingsPage() {
           </div>
         </CardContent></Card>
 
-        <Card className="bg-[#15162A]/80 border-[#2A2B42]"><CardHeader><CardTitle>{t("settings.ai")}</CardTitle><CardDescription>{t("settings.aiDesc")}</CardDescription></CardHeader><CardContent className="space-y-4">
-          <div className="space-y-2"><Label>{t("settings.provider")}</Label><Select value={(local?.providerMode)||"local"} onValueChange={(v)=>save({providerMode:v})}><SelectTrigger className="bg-[#121321] border-[#2A2B42]"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="local">{t("new.local")}</SelectItem><SelectItem value="cloud">{t("new.cloud")}</SelectItem><SelectItem value="hybrid">{t("new.hybrid")}</SelectItem></SelectContent></Select></div>
-          <div className="flex items-center justify-between rounded-lg border border-[#2A2B42] p-3"><div><div className="text-sm font-medium">{t("settings.liveTranslation")}</div><div className="text-xs text-muted-foreground">{t("new.liveTranslationDesc")}</div></div><Switch checked={!!local?.liveTranslation} onCheckedChange={(v)=>save({liveTranslation:v})}/></div>
-          <div className="flex items-center justify-between rounded-lg border border-[#2A2B42] p-3"><div><div className="text-sm font-medium">{t("settings.recordAudio")}</div><div className="text-xs text-muted-foreground">{t("new.recordAudioDesc")}</div></div><Switch checked={!!local?.recordAudio} onCheckedChange={(v)=>save({recordAudio:v})}/></div>
-          <div className="flex items-center justify-between rounded-lg border border-[#2A2B42] p-3"><div><div className="text-sm font-medium">{t("settings.autoNotes")}</div><div className="text-xs text-muted-foreground">{t("settings.aiDesc")}</div></div><Switch checked={!!local?.autoNotes} onCheckedChange={(v)=>save({autoNotes:v})}/></div>
+        <Card className="bg-card border-border"><CardHeader><CardTitle>{t("settings.ai")}</CardTitle><CardDescription>{t("settings.aiDesc")}</CardDescription></CardHeader><CardContent className="space-y-4">
+          <div className="space-y-2"><Label>{t("settings.provider")}</Label><Select value={(local?.providerMode)||"local"} onValueChange={(v)=>save({providerMode:v})}><SelectTrigger className="bg-background border-input"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="local">{t("new.local")}</SelectItem><SelectItem value="cloud">{t("new.cloud")}</SelectItem><SelectItem value="hybrid">{t("new.hybrid")}</SelectItem></SelectContent></Select></div>
+          <div className="flex items-center justify-between rounded-lg border border-border p-3"><div><div className="text-sm font-medium">{t("settings.liveTranslation")}</div><div className="text-xs text-muted-foreground">{t("new.liveTranslationDesc")}</div></div><Switch checked={!!local?.liveTranslation} onCheckedChange={(v)=>save({liveTranslation:v})}/></div>
+          <div className="flex items-center justify-between rounded-lg border border-border p-3"><div><div className="text-sm font-medium">{t("settings.recordAudio")}</div><div className="text-xs text-muted-foreground">{t("new.recordAudioDesc")}</div></div><Switch checked={!!local?.recordAudio} onCheckedChange={(v)=>save({recordAudio:v})}/></div>
+          <div className="flex items-center justify-between rounded-lg border border-border p-3"><div><div className="text-sm font-medium">{t("settings.autoNotes")}</div><div className="text-xs text-muted-foreground">{t("settings.aiDesc")}</div></div><Switch checked={!!local?.autoNotes} onCheckedChange={(v)=>save({autoNotes:v})}/></div>
         </CardContent></Card>
 
-        <Card className="bg-[#15162A]/80 border-[#2A2B42]"><CardHeader><CardTitle>{t("settings.runtime")}</CardTitle><CardDescription>{t("settings.runtimeDesc")}</CardDescription></CardHeader><CardContent className="space-y-3 text-sm">
-          <div className="flex justify-between gap-4"><span className="text-muted-foreground">Status</span><span className={health?.ok?"text-emerald-300":"text-red-300"}>{health?.ok?t("overview.engineOnline"):t("overview.engineOffline")}</span></div>
+        <Card className="bg-card border-border"><CardHeader><CardTitle>{t("settings.runtime")}</CardTitle><CardDescription>{t("settings.runtimeDesc")}</CardDescription></CardHeader><CardContent className="space-y-3 text-sm">
+          <div className="flex justify-between gap-4"><span className="text-muted-foreground">Status</span><span className={health?.ok?"text-success":"text-destructive"}>{health?.ok?t("overview.engineOnline"):t("overview.engineOffline")}</span></div>
           <div className="flex justify-between gap-4"><span className="text-muted-foreground">{t("settings.version")}</span><span dir="ltr">{health?.version || "—"}</span></div>
           <div className="flex justify-between gap-4"><span className="text-muted-foreground">{t("settings.python")}</span><span className="font-mono text-xs" dir="ltr">{health?.python || "—"}</span></div>
           <div className="flex justify-between gap-4"><span className="text-muted-foreground">{t("settings.session")}</span><span className="font-mono text-xs" dir="ltr">{health?.session?.state || "idle"}</span></div>
           <Separator className="bg-[#2A2B42]"/>
           <div className="space-y-2">
             <div className="text-muted-foreground">{t("settings.provider")}</div>
-            {(health?.providers||[]).map((p:any)=>(<div key={p.id} className="flex items-center justify-between rounded-lg border border-[#2A2B42] p-3"><div><div className="font-medium">{p.name}</div><div className="text-xs text-muted-foreground">{p.note}</div></div><Badge variant="outline" className={p.available?"border-emerald-500/30 text-emerald-300":"border-[#3A3B55] text-muted-foreground"}>{p.available?t("overview.engineOnline"):t("overview.engineOffline")}</Badge></div>))}
+            {(health?.providers||[]).map((p:any)=>(<div key={p.id} className="flex items-center justify-between rounded-lg border border-border p-3"><div><div className="font-medium">{p.name}</div><div className="text-xs text-muted-foreground">{p.note}</div></div><Badge variant="outline" className={p.available?"border-emerald-500/30 text-success":"border-border text-muted-foreground"}>{p.available?t("overview.engineOnline"):t("overview.engineOffline")}</Badge></div>))}
           </div>
         </CardContent></Card>
 
-        <Card className="bg-[#15162A]/80 border-[#2A2B42]"><CardHeader><CardTitle>{t("settings.models")}</CardTitle><CardDescription>{t("settings.runtimeDesc")}</CardDescription></CardHeader><CardContent className="space-y-2">
-          {(models||[]).length===0 ? <div className="text-sm text-muted-foreground">—</div> : (models||[]).map((m:any)=>(<div key={m.id} className="flex items-center justify-between rounded-lg border border-[#2A2B42] p-3"><div><div className="font-medium">{m.name || m.id}</div><div className="text-xs text-muted-foreground">{m.kind}{m.size?` · ${m.size}`:""}</div></div><Badge variant="outline" className={m.installed?"border-emerald-500/30 text-emerald-300":"border-[#3A3B55] text-muted-foreground"}>{m.installed?"OK":(m.status||"—")}</Badge></div>))}
+        <Card className="bg-card border-border"><CardHeader><CardTitle>{t("settings.models")}</CardTitle><CardDescription>{t("settings.runtimeDesc")}</CardDescription></CardHeader><CardContent className="space-y-2">
+          {(models||[]).length===0 ? <div className="text-sm text-muted-foreground">—</div> : (models||[]).map((m:any)=>(<div key={m.id} className="flex items-center justify-between rounded-lg border border-border p-3"><div><div className="font-medium">{m.name || m.id}</div><div className="text-xs text-muted-foreground">{m.kind}{m.size?` · ${m.size}`:""}</div></div><Badge variant="outline" className={m.installed?"border-emerald-500/30 text-success":"border-border text-muted-foreground"}>{m.installed?"OK":(m.status||"—")}</Badge></div>))}
         </CardContent></Card>
 
-        <Card className="bg-[#15162A]/80 border-[#2A2B42]"><CardHeader><CardTitle>{t("settings.audio")}</CardTitle><CardDescription>{t("settings.audioDesc")}</CardDescription></CardHeader><CardContent className="space-y-3 text-sm">
-          <div><div className="text-muted-foreground mb-2">{t("new.mic")}</div><div className="space-y-2">{(audio?.microphones||[]).map((d:any)=>(<div key={d.id} className="rounded-lg border border-[#2A2B42] p-3"><div className="font-medium">{d.name}</div><div className="text-xs text-muted-foreground font-mono break-all">{d.id}</div></div>))}</div></div>
-          <div><div className="text-muted-foreground mb-2">{t("new.system")}</div><div className="space-y-2">{(audio?.systemAudio||[]).map((d:any)=>(<div key={d.id} className="rounded-lg border border-[#2A2B42] p-3"><div className="font-medium">{d.name}</div><div className="text-xs text-muted-foreground font-mono break-all">{d.id}</div></div>))}</div></div>
+        <Card className="bg-card border-border"><CardHeader><CardTitle>{t("settings.audio")}</CardTitle><CardDescription>{t("settings.audioDesc")}</CardDescription></CardHeader><CardContent className="space-y-3 text-sm">
+          <div><div className="text-muted-foreground mb-2">{t("new.mic")}</div><div className="space-y-2">{(audio?.microphones||[]).map((d:any)=>(<div key={d.id} className="rounded-lg border border-border p-3"><div className="font-medium">{d.name}</div><div className="text-xs text-muted-foreground font-mono break-all">{d.id}</div></div>))}</div></div>
+          <div><div className="text-muted-foreground mb-2">{t("new.system")}</div><div className="space-y-2">{(audio?.systemAudio||[]).map((d:any)=>(<div key={d.id} className="rounded-lg border border-border p-3"><div className="font-medium">{d.name}</div><div className="text-xs text-muted-foreground font-mono break-all">{d.id}</div></div>))}</div></div>
         </CardContent></Card>
       </div>
     </div>
@@ -528,7 +528,7 @@ function AppShell() {
   const crumbs = location.pathname.split("/").filter(Boolean);
   return (
     <SidebarProvider defaultOpen>
-      <Sidebar side={rtl ? "right" : "left"} collapsible="icon" className="border-r border-[#25263B] bg-[#121320]">
+      <Sidebar side={rtl ? "right" : "left"} collapsible="icon" className="border-r border-sidebar-border bg-sidebar">
         <SidebarHeader className="gap-3 p-4">
           <div className="flex items-center gap-3 px-1">
             <img src={logo} alt="Tarjuman" className="size-9 rounded-xl" />
@@ -537,7 +537,7 @@ function AppShell() {
               <div className="text-xs text-muted-foreground">{t("overview.title")}</div>
             </div>
           </div>
-          <div className="group-data-[collapsible=icon]:hidden"><NewMeetingDialog onCreated={(m)=>nav(`/meetings/${m.id}`)}/></div>
+          <div className="group-data-[collapsible=icon]:hidden [&_button]:w-full [&_button]:justify-start"><NewMeetingDialog onCreated={(m)=>nav(`/meetings/${m.id}`)}/></div>
         </SidebarHeader>
         <SidebarContent>
           <SidebarGroup>
@@ -558,7 +558,7 @@ function AppShell() {
         <SidebarFooter className="p-3 gap-2">
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="ghost" className="w-full justify-start gap-2 text-muted-foreground"><Settings className="size-4"/><span className="group-data-[collapsible=icon]:hidden">{t("nav.settings")}</span></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="bg-[#191A2C] border-[#2A2B42]">
+            <DropdownMenuContent align="start" className="bg-popover border-border">
               <DropdownMenuItem onClick={()=>setTheme("light")}><Sun className="mr-2 size-4"/>{t("app.light")}</DropdownMenuItem>
               <DropdownMenuItem onClick={()=>setTheme("dark")}><Moon className="mr-2 size-4"/>{t("app.dark")}</DropdownMenuItem>
               <DropdownMenuItem onClick={()=>setTheme("system")}><Monitor className="mr-2 size-4"/>{t("app.system")}</DropdownMenuItem>
@@ -568,17 +568,17 @@ function AppShell() {
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
-      <SidebarInset className="bg-[#10111B]">
-        <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-[#25263B] bg-[#10111B]/90 px-4 backdrop-blur">
+      <SidebarInset className="bg-background min-w-0">
+        <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-border bg-background/95 px-4 backdrop-blur">
           <SidebarTrigger className="-ml-1" />
-          <Separator orientation="vertical" className="h-4 bg-[#2A2B42]" />
+          <Separator orientation="vertical" className="h-4 bg-border" />
           <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink asChild><Link to="/">Tarjuman</Link></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage className="capitalize">{crumbs[crumbs.length-1] || t("nav.overview")}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>
           <div className="ms-auto flex items-center gap-2">
-            <Button variant="outline" className="h-9 border-[#2A2B42] bg-[#15162A] text-muted-foreground" onClick={()=>setCmdOpen(true)}><Search className="size-4 me-2"/>{t("common.search")} <span className="ms-3 text-xs">⌘K</span></Button>
-            <Button variant="outline" size="icon" className="border-[#2A2B42] bg-[#15162A]" onClick={()=>nav('/settings')}><Settings className="size-4"/></Button>
+            <Button variant="outline" className="h-9 border-border bg-card text-muted-foreground" onClick={()=>setCmdOpen(true)}><Search className="size-4 me-2"/>{t("common.search")} <span className="ms-3 text-xs">⌘K</span></Button>
+            <Button variant="outline" size="icon" className="border-input bg-card" onClick={()=>nav('/settings')}><Settings className="size-4"/></Button>
           </div>
         </header>
-        {isBrowserPreview() ? <div className="mx-4 mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">{t("overview.modePreviewNote")}</div> : null}
+        {isBrowserPreview() ? <div className="mx-4 mt-4 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">{t("overview.modePreviewNote")}</div> : null}
         <main className="flex-1 p-4 md:p-6">
           <Routes>
             <Route path="/" element={<Overview/>} />
@@ -612,14 +612,28 @@ function AppShell() {
 
 export function App() {
   const locale = useAppStore((s) => s.locale);
+  const theme = useAppStore((s) => s.theme);
   const value = useDesktopI18n(locale);
+  const resolvedTheme = theme === "system" ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : theme;
   useEffect(() => {
     document.documentElement.lang = value.locale;
     document.documentElement.dir = value.dir;
   }, [value.locale, value.dir]);
+  useEffect(() => {
+    const root = document.documentElement;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      const dark = theme === "dark" || (theme === "system" && media.matches);
+      root.classList.toggle("dark", dark);
+      root.style.colorScheme = dark ? "dark" : "light";
+    };
+    apply();
+    media.addEventListener?.("change", apply);
+    return () => media.removeEventListener?.("change", apply);
+  }, [theme]);
   return (
     <LocaleContext.Provider value={value}>
-      <TooltipProvider><AppShell /><Toaster richColors theme="dark" /></TooltipProvider>
+      <TooltipProvider><AppShell /><Toaster richColors theme={resolvedTheme} /></TooltipProvider>
     </LocaleContext.Provider>
   );
 }

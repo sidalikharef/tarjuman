@@ -4,38 +4,42 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --radius: 0.5rem;
-  --background: #F7F7FB;
-  --foreground: #141522;
+  --radius: 0.625rem;
+  --background: #F6F7FB;
+  --foreground: #181827;
   --card: #FFFFFF;
-  --card-foreground: #141522;
+  --card-foreground: #181827;
   --popover: #FFFFFF;
-  --popover-foreground: #141522;
-  --primary: #8B5CF6;
+  --popover-foreground: #181827;
+  --primary: #7C3AED;
   --primary-foreground: #FFFFFF;
-  --secondary: #F0F0F6;
-  --secondary-foreground: #1C1D2C;
-  --muted: #F0F0F6;
-  --muted-foreground: #6B6C84;
+  --secondary: #F0F1F6;
+  --secondary-foreground: #343448;
+  --muted: #F0F1F6;
+  --muted-foreground: #646478;
   --accent: #EFEAFF;
   --accent-foreground: #5B34C8;
-  --destructive: #E45B70;
-  --border: #E3E4EE;
-  --input: #E3E4EE;
-  --ring: #8B5CF6;
-  --chart-1: #8B5CF6;
-  --chart-2: #34D399;
+  --destructive: #DC4C64;
+  --destructive-foreground: #FFFFFF;
+  --border: #DFE0EA;
+  --input: #DFE0EA;
+  --ring: #7C3AED;
+  --chart-1: #7C3AED;
+  --chart-2: #10B981;
   --chart-3: #A78BFA;
-  --chart-4: #E45B70;
-  --chart-5: #60A5FA;
-  --sidebar: #FBFAFF;
-  --sidebar-foreground: #1C1D2C;
-  --sidebar-primary: #8B5CF6;
+  --chart-4: #DC4C64;
+  --chart-5: #3B82F6;
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #181827;
+  --sidebar-primary: #7C3AED;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #F1EDFF;
+  --sidebar-accent: #F3F0FF;
   --sidebar-accent-foreground: #5B34C8;
-  --sidebar-border: #E6E4F0;
-  --sidebar-ring: #8B5CF6;
+  --sidebar-border: #DFE0EA;
+  --sidebar-ring: #7C3AED;
+  --surface-elevated: #F0F1F6;
+  --success: #059669;
+  --warning: #D97706;
 }
 
 .dark {
@@ -43,33 +47,37 @@
   --foreground: #F5F5FA;
   --card: #191A2C;
   --card-foreground: #F5F5FA;
-  --popover: #191A2C;
+  --popover: #202136;
   --popover-foreground: #F5F5FA;
   --primary: #8B5CF6;
   --primary-foreground: #FFFFFF;
   --secondary: #202136;
-  --secondary-foreground: #F5F5FA;
-  --muted: #1C1D2F;
+  --secondary-foreground: #C4C4D6;
+  --muted: #202136;
   --muted-foreground: #9696AE;
   --accent: #2A2240;
   --accent-foreground: #C4B5FD;
   --destructive: #E45B70;
-  --border: #25263B;
-  --input: #25263B;
+  --destructive-foreground: #FFFFFF;
+  --border: #303148;
+  --input: #303148;
   --ring: #8B5CF6;
   --chart-1: #8B5CF6;
   --chart-2: #34D399;
   --chart-3: #A78BFA;
   --chart-4: #E45B70;
   --chart-5: #60A5FA;
-  --sidebar: #11121E;
-  --sidebar-foreground: #D9D9E8;
+  --sidebar: #151625;
+  --sidebar-foreground: #F5F5FA;
   --sidebar-primary: #8B5CF6;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #1D1E30;
+  --sidebar-accent: #202136;
   --sidebar-accent-foreground: #F5F5FA;
-  --sidebar-border: #25263B;
+  --sidebar-border: #303148;
   --sidebar-ring: #8B5CF6;
+  --surface-elevated: #202136;
+  --success: #34D399;
+  --warning: #FBBF24;
 }
 
 @theme inline {
@@ -88,6 +96,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -104,6 +113,9 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -112,5 +124,7 @@
 
 @layer base {
   * { @apply border-border; }
-  body { @apply bg-background text-foreground; font-family: Inter, "Noto Sans Arabic", "Noto Sans CJK SC", system-ui, sans-serif; }
+  html, body, #root { min-height: 100%; }
+  body { @apply bg-background text-foreground antialiased; font-family: Inter, "Noto Sans Arabic", "Noto Sans CJK SC", system-ui, sans-serif; }
+  button:not(:disabled) { cursor: pointer; }
 }
