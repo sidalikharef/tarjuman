@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
 
 export default function robots(): MetadataRoute.Robots {
+  const base = process.env.NEXT_PUBLIC_SITE_URL ?? "https://tarjuman.sidalikharef.cc";
   return {
     rules: { userAgent: "*", allow: "/" },
-    sitemap: `${process.env.NEXT_PUBLIC_SITE_URL ?? "https://tarjuman.sidalikharef.cc"}/sitemap.xml`,
+    sitemap: `${base}/sitemap.xml`,
   };
 }

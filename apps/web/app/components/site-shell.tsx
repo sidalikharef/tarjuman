@@ -1,30 +1,44 @@
 import Link from "next/link";
-import { Github } from "lucide-react";
+import { createTranslator, isRtlLocale, localeMeta, locales, type Locale } from "@tarjuman/i18n";
 
-const nav = [
-  { href: "/features", label: "Features" },
-  { href: "/downloads", label: "Downloads" },
-  { href: "/docs", label: "Docs" },
-  { href: "/changelog", label: "Changelog" },
-  { href: "/roadmap", label: "Roadmap" },
-  { href: "/community", label: "Community" },
-];
+const nav = (locale: Locale) => {
+  const tr = createTranslator(locale);
+  return [
+    { href: `/${locale}/features`, label: tr("nav.features") },
+    { href: `/${locale}/downloads`, label: tr("nav.downloads") },
+    { href: `/${locale}/docs`, label: tr("nav.docs") },
+    { href: `/${locale}/roadmap`, label: tr("nav.roadmap") },
+    { href: `/${locale}/changelog`, label: tr("nav.changelog") },
+    { href: `/${locale}/community`, label: tr("nav.community") },
+  ];
+};
 
-export function SiteShell({ children }: { children: React.ReactNode }) {
+export function SiteShell({ children, locale = "en" as Locale }: { children: React.ReactNode; locale?: Locale }) {
+  const tr = createTranslator(locale);
+  const items = nav(locale);
   return (
     <main className="min-h-screen bg-[#0D0E19] text-[#F5F5FA]">
       <div className="mx-auto max-w-7xl px-6">
-        <header className="flex h-16 items-center justify-between border-b border-[#2A2B42]">
-          <Link href="/" className="flex items-center gap-3 font-semibold tracking-tight">
+        <header className="flex h-16 items-center justify-between border-b border-[#2A2B42] gap-4">
+          <Link href={`/${locale}`} className="flex items-center gap-3 font-semibold tracking-tight">
             <img src="/brand/logo.svg" alt="Tarjuman" className="size-8 rounded-lg" />
             <span>Tarjuman</span>
           </Link>
-          <nav className="hidden items-center gap-6 text-sm text-[#B8B8CC] md:flex">
-            {nav.map((n) => <Link key={n.href} href={n.href} className="hover:text-white transition-colors">{n.label}</Link>)}
+          <nav className="hidden items-center gap-5 text-sm text-[#B8B8CC] lg:flex">
+            {items.map((n) => <Link key={n.href} href={n.href} className="hover:text-white transition-colors">{n.label}</Link>)}
           </nav>
           <div className="flex items-center gap-3">
-            <Link href="/docs" className="hidden sm:inline-flex items-center gap-2 text-sm text-[#B8B8CC] hover:text-white">Docs</Link>
-            <Link href="/downloads" className="inline-flex items-center gap-2 rounded-md bg-[#8B5CF6] px-3.5 py-2 text-sm font-medium text-white hover:bg-[#7C4FE3] transition-colors">Coming soon</Link>
+            <details className="relative text-sm">
+              <summary className="list-none cursor-pointer rounded-md border border-[#2A2B42] bg-white/5 px-3 py-2 text-[#D8D8E8] hover:bg-white/10">{localeMeta[locale].nativeName}</summary>
+              <div className="absolute right-0 mt-2 w-44 rounded-xl border border-[#2A2B42] bg-[#15162A] p-1 shadow-xl z-20">
+                {locales.map((l) => (
+                  <Link key={l} href={`/${l}`} className={`block rounded-lg px-3 py-2 hover:bg-white/5 ${l===locale?"text-white":"text-[#B8B8CC]"}`}>
+                    {localeMeta[l].nativeName}
+                  </Link>
+                ))}
+              </div>
+            </details>
+            <Link href={`/${locale}/downloads`} className="inline-flex items-center gap-2 rounded-md bg-[#8B5CF6] px-3.5 py-2 text-sm font-medium text-white hover:bg-[#7C4FE3] transition-colors">{tr("common.comingSoon")}</Link>
           </div>
         </header>
         {children}
@@ -32,15 +46,15 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
           <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div>
               <div className="flex items-center gap-2 font-medium text-[#F5F5FA]"><img src="/brand/logo.svg" alt="Tarjuman" className="size-6 rounded" /><span>Tarjuman</span></div>
-              <p className="mt-2">Multilingual meeting assistant. In active development. Coming soon. Free to use at launch.</p>
+              <p className="mt-2">{tr("marketing.footerTagline")}</p>
             </div>
             <div className="flex flex-wrap gap-x-5 gap-y-2">
-              {nav.map(n=><Link key={n.href} href={n.href} className="hover:text-white">{n.label}</Link>)}
-              <Link href="/privacy" className="hover:text-white">Privacy</Link>
+              {items.map(n=><Link key={n.href} href={n.href} className="hover:text-white">{n.label}</Link>)}
+              <Link href={`/${locale}/privacy`} className="hover:text-white">{tr("nav.privacy")}</Link>
             </div>
           </div>
-          <p className="mt-6 text-xs">© {new Date().getFullYear()} Tarjuman. Temporary website: tarjuman.sidalikharef.cc.</p>
-          <p className="mt-2 text-xs text-[#7E7E96]">Portions of Tarjuman are derived from Cicada by wquguru (Apache-2.0). Tarjuman is a derivative work; Cicada is not affiliated with this release.</p>
+          <p className="mt-6 text-xs">{tr("marketing.footerRights", { year: new Date().getFullYear() })}</p>
+          <p className="mt-2 text-xs text-[#7E7E96]">{tr("marketing.footerAttribution")}</p>
         </footer>
       </div>
     </main>
