@@ -32,14 +32,15 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
           <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div>
               <div className="flex items-center gap-2 font-medium text-[#F5F5FA]"><img src="/brand/logo.svg" alt="Tarjuman" className="size-6 rounded" /><span>Tarjuman</span></div>
-              <p className="mt-2">Multilingual meeting assistant. In active development.</p>
+              <p className="mt-2">Multilingual meeting assistant. In active development. Coming soon. Free to use at launch.</p>
             </div>
             <div className="flex flex-wrap gap-x-5 gap-y-2">
               {nav.map(n=><Link key={n.href} href={n.href} className="hover:text-white">{n.label}</Link>)}
               <Link href="/privacy" className="hover:text-white">Privacy</Link>
             </div>
           </div>
-          <p className="mt-6 text-xs">© {new Date().getFullYear()} Tarjuman contributors. tarjumanhub.com</p>
+          <p className="mt-6 text-xs">© {new Date().getFullYear()} Tarjuman. Temporary website: tarjuman.sidalikharef.cc.</p>
+          <p className="mt-2 text-xs text-[#7E7E96]">Portions of Tarjuman are derived from Cicada by wquguru (Apache-2.0). Tarjuman is a derivative work; Cicada is not affiliated with this release.</p>
         </footer>
       </div>
     </main>

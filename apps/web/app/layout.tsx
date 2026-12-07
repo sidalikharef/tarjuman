@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://tarjuman.sidalikharef.cc";
+
 export const metadata: Metadata = {
   title: "Tarjuman — Every conversation. Every language.",
-  description: "Open-source multilingual meeting assistant for live transcription, translation, and notes.",
-  metadataBase: new URL("https://tarjumanhub.com"),
+  description: "Tarjuman is a multilingual meeting assistant for live transcription, translation, and notes. In active development.",
+  metadataBase: new URL(siteUrl),
+  alternates: { canonical: "/" },
   icons: {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",
@@ -12,11 +15,12 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: "Tarjuman",
-    description: "Open-source multilingual meeting assistant for live transcription, translation, and notes.",
-    url: "https://tarjumanhub.com",
+    description: "Multilingual meeting assistant for live transcription, translation, and notes. In active development.",
+    url: siteUrl,
     siteName: "Tarjuman",
     type: "website",
   },
+  robots: { index: true, follow: true },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

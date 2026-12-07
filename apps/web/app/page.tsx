@@ -6,6 +6,7 @@ const nav = [
   { href: "/downloads", label: "Downloads" },
   { href: "/docs", label: "Docs" },
   { href: "/changelog", label: "Changelog" },
+  { href: "/roadmap", label: "Roadmap" },
   { href: "/community", label: "Community" },
 ];
 
@@ -32,7 +33,7 @@ export default function Home() {
           </nav>
           <div className="flex items-center gap-3">
             <Link href="/docs" className="hidden sm:inline-flex items-center gap-2 text-sm text-[#B8B8CC] hover:text-white">Docs</Link>
-            <Link href="/downloads" className="inline-flex items-center gap-2 rounded-md bg-[#8B5CF6] px-3.5 py-2 text-sm font-medium text-white hover:bg-[#7C4FE3] transition-colors">Download</Link>
+            <Link href="/downloads" className="inline-flex items-center gap-2 rounded-md bg-[#8B5CF6] px-3.5 py-2 text-sm font-medium text-white hover:bg-[#7C4FE3] transition-colors">Coming soon</Link>
           </div>
         </header>
 
@@ -41,25 +42,25 @@ export default function Home() {
             <div className="max-w-3xl">
               <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/10 px-3 py-1 text-xs text-[#D8CCFF]">
                 <span className="size-1.5 rounded-full bg-emerald-400" />
-                In active development · Local-first · Multilingual
+                In active development · Coming soon · Free to use at launch
               </div>
               <h1 className="text-5xl font-semibold tracking-tight sm:text-6xl md:text-7xl">
                 Every conversation.
                 <span className="block text-[#A78BFA]">Every language.</span>
               </h1>
               <p className="mt-6 max-w-2xl text-lg leading-8 text-[#B8B8CC]">
-                Tarjuman is an open-source meeting assistant for live transcription, translation, and notes.
+                Tarjuman is a multilingual meeting assistant for live transcription, translation, and notes.
                 Built for people who work across languages and want control over their data.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Link href="/downloads" className="inline-flex items-center gap-2 rounded-md bg-[#8B5CF6] px-5 py-3 text-sm font-medium text-white hover:bg-[#7C4FE3] transition-colors">
-                  <Download className="size-4" /> Download
+                  <Download className="size-4" /> See availability
                 </Link>
                 <Link href="/features" className="inline-flex items-center gap-2 rounded-md border border-[#3A3B55] bg-white/5 px-5 py-3 text-sm font-medium text-white hover:bg-white/10 transition-colors">
                   Explore features
                 </Link>
               </div>
-              <p className="mt-4 text-xs text-[#8D8DA5]">Linux-first today. Windows, macOS, Android, and iOS are tracked on the roadmap.</p>
+              <p className="mt-4 text-xs text-[#8D8DA5]">Coming soon. Free to use at launch. Linux, Windows, macOS, Android, and iOS availability will be announced when ready.</p>
             </div>
             <div className="rounded-2xl border border-[#2A2B42] bg-[#15162A] p-6 shadow-2xl shadow-black/30">
               <div className="text-sm text-[#A78BFA] mb-2">Designed for real meetings</div>
@@ -111,7 +112,7 @@ export default function Home() {
             <h2 className="mt-2 text-3xl font-semibold tracking-tight">Local-first by design.</h2>
             <p className="mt-4 text-[#B8B8CC] leading-7">Tarjuman is built so meeting data can stay on your machine. Local models and providers are supported where available, and cloud options are explicit choices — not hidden defaults.</p>
             <ul className="mt-6 space-y-3 text-sm text-[#D8D8E8]">
-              {["No fake cloud sync","Explicit provider configuration","Open-source codebase","Local meeting records"].map((t)=>(<li key={t} className="flex items-center gap-2"><Check className="size-4 text-[#A78BFA]"/>{t}</li>))}
+              {["No fake cloud sync","Explicit provider configuration","Local meeting records","Clear privacy controls"].map((t)=>(<li key={t} className="flex items-center gap-2"><Check className="size-4 text-[#A78BFA]"/>{t}</li>))}
             </ul>
           </div>
           <div className="rounded-xl border border-[#2A2B42] bg-[#15162A]/70 p-6">
@@ -126,9 +127,9 @@ export default function Home() {
         <section className="py-20 border-t border-[#2A2B42]">
           <div className="rounded-2xl border border-[#8B5CF6]/20 bg-gradient-to-b from-[#8B5CF6]/15 to-transparent p-8 md:p-12 text-center">
             <h2 className="text-3xl font-semibold tracking-tight">Understand every meeting.</h2>
-            <p className="mt-3 text-[#B8B8CC]">Tarjuman is in active development. Free public use is planned at launch.</p>
+            <p className="mt-3 text-[#B8B8CC]">Tarjuman is in active development. Coming soon. Free to use at launch.</p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Link href="/downloads" className="inline-flex items-center gap-2 rounded-md bg-[#8B5CF6] px-5 py-3 text-sm font-medium text-white hover:bg-[#7C4FE3]">Download</Link>
+              <Link href="/downloads" className="inline-flex items-center gap-2 rounded-md bg-[#8B5CF6] px-5 py-3 text-sm font-medium text-white hover:bg-[#7C4FE3]">See availability</Link>
               <Link href="/roadmap" className="inline-flex items-center gap-2 rounded-md border border-[#3A3B55] px-5 py-3 text-sm font-medium hover:bg-white/5">See roadmap</Link>
             </div>
           </div>
@@ -138,15 +139,15 @@ export default function Home() {
           <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div>
               <div className="flex items-center gap-3 font-medium text-[#F5F5FA]"><img src="/brand/logo.svg" alt="Tarjuman" className="size-7 rounded-lg"/>Tarjuman</div>
-              <p className="mt-2">Multilingual meeting assistant. In active development.</p>
+              <p className="mt-2">Multilingual meeting assistant. In active development. Coming soon.</p>
             </div>
             <div className="flex flex-wrap gap-x-5 gap-y-2">
               {nav.map(n=><Link key={n.href} href={n.href} className="hover:text-white">{n.label}</Link>)}
               <Link href="/privacy" className="hover:text-white">Privacy</Link>
-              <Link href="/roadmap" className="hover:text-white">Roadmap</Link>
             </div>
           </div>
-          <p className="mt-6 text-xs">© {new Date().getFullYear()} Tarjuman contributors. No fabricated testimonials or performance claims.</p>
+          <p className="mt-6 text-xs">© {new Date().getFullYear()} Tarjuman. Free to use at launch. Temporary website: tarjuman.sidalikharef.cc.</p>
+          <p className="mt-2 text-xs text-[#7E7E96]">Portions of Tarjuman are derived from Cicada by wquguru (Apache-2.0). Tarjuman is a derivative work; Cicada is not affiliated with this release.</p>
         </footer>
       </div>
     </main>
