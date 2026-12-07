@@ -86,6 +86,8 @@ This roadmap tracks the Fedora/Linux-first fork of Cicada into Tarjuman (ترج�
 
 - [x] M1 scaffold: Turborepo + pnpm workspace, shared TS config/types/design-system/i18n/icons/ui/engine-client packages, desktop/web/engine app skeletons.
 - [x] M2 foundation: headless Python engine JSON-RPC sidecar wrapper over existing `linux/cicada/core` (health + meeting CRUD/export contract), engine contract tests.
+- [x] Web: localized 5-locale website deployed (`tarjuman-web:aa0b01b`) with staged deploy verification/rollback script.
+- [x] Shared i18n: desktop/mobile 5-locale catalogs + persistence/selection wiring; automated translation/web locale checks added.
 - [ ] M2 complete: sidecar lifecycle, full meeting controller API, real-time STT/translation/notes/audio events, provider/model/settings APIs.
 - [ ] M3: desktop shell connected to real engine data (overview/library/navigation).
 - [ ] M4: live meeting + details workflows connected to engine.

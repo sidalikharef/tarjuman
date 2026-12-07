@@ -40,10 +40,10 @@ On Apple silicon Macs, speech recognition runs on device. On Intel Macs, Windows
 | Platform | Current state |
 | --- | --- |
 | Linux / Fedora | Verified on Fedora 45: 360 unit tests pass, build and smoke test pass, system audio and tray work. Rebranding is in progress. |
-| macOS | Upstream engine and UI are present. Not built or verified on a Mac in this repository yet. |
-| Windows | Upstream .NET app is present. Not built or verified under the new name. |
-| Android | Upstream Kotlin app is present. Not built or verified under the new name. |
-| iOS / iPadOS | Upstream SwiftUI app is present. Not built or verified under the new name. |
+| Web (temporary) | Localized 5-locale website deployed as `tarjuman-web:aa0b01b` (`/en /fr /ar /it /zh-cn`) with staged deploy verification/rollback script. |
+| Desktop (Tauri shell) | Localization wiring in progress on `feat/modern-monorepo` (5 locales, persisted selector, RTL direction handling). Not a signed/released desktop build. |
+| Mobile (Expo) | Localization wiring in progress on `feat/modern-monorepo` (5 locales, persisted selector, RTL handling). Manifest regression passed on dynamic port; no store release. |
+| macOS / Windows / Android / iOS upstream apps | Present in repo; not rebuilt or verified under the new monorepo migration. |
 
 Arabic is the first new language on the roadmap. It is not shipped yet. Do not expect Arabic recognition, translation, right-to-left layout or voices until the roadmap milestones pass real audio tests.
 

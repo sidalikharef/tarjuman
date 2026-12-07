@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Deployed the redesigned localized website (`tarjuman-web:aa0b01b`) with 5-locale routes (`en`, `fr`, `ar`, `it`, `zh-cn`), locale redirect middleware, localized content, sitemap, and a hardened staged deploy script with health/route verification and image rollback.
+- Added shared i18n foundation in `packages/i18n` (locale metadata/normalization/detection helpers, desktop/mobile message catalogs) and migrated desktop/mobile UI wiring to 5 locales with persistent interface-language selection and RTL direction handling.
+- Added desktop interface-language setting, localized key desktop screens/controls (overview, meetings, live meeting, meeting detail, notes editor controls, settings/runtime labels) and LTR-safe technical values (timestamps/waveform/IDs).
+- Added mobile locale persistence/manual selection, localized key auth/home/record/library/settings flows, and verified manifest regression on a dynamic free port (iOS/Android manifest 200, bundle 200, no `ERR_INVALID_ARG_TYPE`).
+- Added translation/web locale checks (`scripts/check-translations.mjs`, `scripts/check-web-i18n.mjs`) and captured localized web screenshots under `docs/screenshots/web/`.
+
 - Added API authentication: registration, login, JWT access tokens, refresh rotation and revocation, Argon2id passwords, workspace membership, API key management and tenant isolation.
 - Added Celery background jobs on Redis with progress, bounded retries, cancellation, idempotency keys and durable job metadata.
 - Added the Expo mobile app (`apps/mobile`) with auth, meeting library, microphone recording, offline upload queue, playback, transcript, translation and notes.
