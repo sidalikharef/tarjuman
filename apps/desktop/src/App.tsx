@@ -200,7 +200,12 @@ function Overview() {
   const { data: health } = useHealth();
   const active = meetings.filter(m=>!m.deleted);
   const total = active.length;
-  const minutes = Math.round(active.reduce((a,m)=>a+(m.duration||0),0)/60);
+  const safeDuration = (seconds?: number) => {
+    const v = Number(seconds || 0);
+    if (!Number.isFinite(v) || v < 0 || v > 60 * 60 * 24) return 0;
+    return v;
+  };
+  const minutes = Math.round(active.reduce((a,m)=>a+safeDuration(m.duration),0)/60);
   const recent = active.slice(0, 8);
   return (
     <div className="space-y-6 min-w-0">
@@ -330,7 +335,18 @@ function MeetingDetail() {
     if (e.type === "session.error" || e.type === "provider.error") { setLiveError(String(p.message || p.error || "Engine error")); toast.error(String(p.message || p.error || "Engine error")); }
   }), [id, qc]);
 
-  const mutate = async (method:string, params:any, msg:string) => { try { await engine.request(method, params); qc.invalidateQueries({queryKey:["meeting",id]}); qc.invalidateQueries({queryKey:["meetings"]}); toast.success(msg);} catch(e:any){ toast.error(e?.message||t("common.error")); } };
+  const mutate = async (method:string, params:any, msg:string) => {
+    try {
+      await engine.request(method, params);
+      qc.invalidateQueries({queryKey:["meeting",id]});
+      qc.invalidateQueries({queryKey:["meetings"]});
+      toast.success(msg);
+    } catch(e:any){
+      const detail = e?.message || t("common.error");
+      setLiveError(detail);
+      toast.error(detail);
+    }
+  };
   if (isLoading) return <div className="text-sm text-muted-foreground">{t("common.loading")}</div>;
   if (!meeting) return <div className="text-sm text-muted-foreground">{t("common.error")}</div>;
   const lines = meeting.lines || [];
@@ -377,7 +393,7 @@ function MeetingDetail() {
               <div className="px-4 py-3 border-b border-border flex items-center justify-between bg-card/60"><div className="font-medium text-sm">{t("detail.transcript")}</div><div className="text-xs text-muted-foreground">—</div></div>
               <div className="flex-1 overflow-auto p-4 space-y-3">
                 {transcriptRows.length===0 ? <div className="h-full min-h-[420px] flex items-center justify-center text-center"><div><Mic className="size-8 text-muted-foreground/40 mx-auto mb-3"/><div className="text-sm font-medium">{t("detail.noTranscript")}</div><div className="text-xs text-muted-foreground mt-1 max-w-xs">{t("live.noTranscript")}</div></div></div>
-                : transcriptRows.map((l:any)=>(<button key={l.id} onClick={()=>{ setSeekTo(Number(l.t||0)); setActiveSegmentId(l.id); }} className={cn("w-full text-left rounded-xl border p-3 transition-colors", activeSegmentId === l.id ? "bg-primary/10 border-primary/30" : "bg-[#17182B] border-border hover:bg-[#1C1D33]")}> <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1.5"><span className="font-mono text-primary" dir="ltr">{fmtStamp(l.t)}</span><Badge variant="outline" className="capitalize text-[10px] border-border bg-transparent">{l.speaker||"speaker"}</Badge></div><div className="text-sm leading-6 text-foreground">{l.src}</div></button>))}
+                : transcriptRows.map((l:any)=>(<button key={l.id} onClick={()=>{ setSeekTo(Number(l.t||0)); setActiveSegmentId(l.id); }} className={cn("w-full text-left rounded-xl border p-3 transition-colors", activeSegmentId === l.id ? "bg-primary/10 border-primary/30" : "bg-card border-border hover:bg-accent/40")}> <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1.5"><span className="font-mono text-primary" dir="ltr">{fmtStamp(l.t)}</span><Badge variant="outline" className="capitalize text-[10px] border-border bg-transparent">{l.speaker||"speaker"}</Badge></div><div className="text-sm leading-6 text-foreground">{l.src}</div></button>))}
               </div>
             </div>
           </Panel>
@@ -387,7 +403,7 @@ function MeetingDetail() {
               <div className="px-4 py-3 border-b border-border flex items-center justify-between bg-card/60"><div className="font-medium text-sm">{t("detail.translation")}</div><div className="text-xs text-muted-foreground">{meeting.targetLanguage || "—"}</div></div>
               <div className="flex-1 overflow-auto p-4 space-y-3">
                 {translationRows.length===0 ? <div className="h-full min-h-[420px] flex items-center justify-center text-center"><div><Languages className="size-8 text-muted-foreground/40 mx-auto mb-3"/><div className="text-sm font-medium">{t("detail.noTranslation")}</div><div className="text-xs text-muted-foreground mt-1 max-w-xs">{t("live.noTranslation")}</div></div></div>
-                : translationRows.map((l:any)=>(<button key={l.id} onClick={()=>{ setSeekTo(Number(l.t||0)); setActiveSegmentId(l.id); }} className={cn("w-full text-left rounded-xl border p-3 transition-colors", activeSegmentId === l.id ? "bg-primary/10 border-primary/30" : "bg-[#17182B] border-border hover:bg-[#1C1D33]")}><div className="flex items-center gap-2 text-xs text-muted-foreground mb-1.5"><span className="font-mono text-primary" dir="ltr">{fmtStamp(l.t)}</span>{l.dstLang ? <Badge variant="outline" className="text-[10px] border-border bg-transparent">{l.dstLang}</Badge> : null}</div><div className="text-sm leading-6 text-foreground">{l.dst}</div></button>))}
+                : translationRows.map((l:any)=>(<button key={l.id} onClick={()=>{ setSeekTo(Number(l.t||0)); setActiveSegmentId(l.id); }} className={cn("w-full text-left rounded-xl border p-3 transition-colors", activeSegmentId === l.id ? "bg-primary/10 border-primary/30" : "bg-card border-border hover:bg-accent/40")}><div className="flex items-center gap-2 text-xs text-muted-foreground mb-1.5"><span className="font-mono text-primary" dir="ltr">{fmtStamp(l.t)}</span>{l.dstLang ? <Badge variant="outline" className="text-[10px] border-border bg-transparent">{l.dstLang}</Badge> : null}</div><div className="text-sm leading-6 text-foreground">{l.dst}</div></button>))}
               </div>
             </div>
           </Panel>
@@ -494,7 +510,7 @@ function SettingsPage() {
           <div className="flex justify-between gap-4"><span className="text-muted-foreground">{t("settings.version")}</span><span dir="ltr">{health?.version || "—"}</span></div>
           <div className="flex justify-between gap-4"><span className="text-muted-foreground">{t("settings.python")}</span><span className="font-mono text-xs" dir="ltr">{health?.python || "—"}</span></div>
           <div className="flex justify-between gap-4"><span className="text-muted-foreground">{t("settings.session")}</span><span className="font-mono text-xs" dir="ltr">{health?.session?.state || "idle"}</span></div>
-          <Separator className="bg-[#2A2B42]"/>
+          <Separator className="bg-border"/>
           <div className="space-y-2">
             <div className="text-muted-foreground">{t("settings.provider")}</div>
             {(health?.providers||[]).map((p:any)=>(<div key={p.id} className="flex items-center justify-between rounded-lg border border-border p-3"><div><div className="font-medium">{p.name}</div><div className="text-xs text-muted-foreground">{p.note}</div></div><Badge variant="outline" className={p.available?"border-emerald-500/30 text-success":"border-border text-muted-foreground"}>{p.available?t("overview.engineOnline"):t("overview.engineOffline")}</Badge></div>))}

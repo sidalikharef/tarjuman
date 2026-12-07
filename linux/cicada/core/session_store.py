@@ -263,7 +263,6 @@ class SessionStore:
             empty = not s.lines
             path = self.audio_path(sid)
             s.hasAudio = os.path.isfile(path) or (os.path.isfile(aac.partial(path)) and os.path.getsize(aac.partial(path)) > 0)
-        # Keep drafts and any session that already has audio/notes; only delete truly empty accidental live sessions.
         if empty and s.state != SESSION_DRAFT and not s.hasAudio and not (s.notes and not s.notes.is_empty):
             self.delete(sid)
         else:
@@ -272,7 +271,6 @@ class SessionStore:
             self._fire(sid)
 
     def delete(self, sid: str) -> None:
-        # Permanent delete. Use trash() for recoverable removal.
         with self._gate:
             if sid == self.live:
                 Log.d("store: not deleting the live meeting %s" % sid)
@@ -418,7 +416,6 @@ class SessionStore:
         data.deletedAt = None
         data.favorite = False
         data.importing = None
-        # keep content, clear live-only state
         data.hasAudio = False
         with self._gate:
             self._sessions[new_id] = data
@@ -447,7 +444,6 @@ class SessionStore:
         return s
 
     def recover_interrupted(self) -> list[str]:
-        # Sessions with content/audio but no endedAt and not live are interrupted leftovers.
         changed = []
         with self._gate:
             items = list(self._sessions.values())
@@ -463,7 +459,15 @@ class SessionStore:
             if not was_active:
                 continue
             def fix(sess, has_audio=has_audio):
-                sess.endedAt = sess.endedAt or now()
+                if sess.endedAt is None:
+                    if sess.lines:
+                        try:
+                            from datetime import timedelta
+                            sess.endedAt = sess.startedAt + timedelta(seconds=max(0.0, float(sess.lines[-1].t)))
+                        except Exception:
+                            sess.endedAt = now()
+                    else:
+                        sess.endedAt = sess.startedAt
                 sess.hasAudio = sess.hasAudio or has_audio
                 sess.importing = None
                 sess.state = SESSION_INTERRUPTED

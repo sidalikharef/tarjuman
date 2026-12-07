@@ -299,8 +299,21 @@ class Session:
     @property
     def duration(self) -> float:
         if self.endedAt is not None:
-            return (self.endedAt - self.startedAt).total_seconds()
-        return self.lines[-1].t if self.lines else 0.0
+            d = (self.endedAt - self.startedAt).total_seconds()
+        elif self.lines:
+            d = float(self.lines[-1].t)
+        elif self.effective_state in (SESSION_RECORDING, SESSION_PAUSED, SESSION_PROCESSING):
+            d = (now() - self.startedAt).total_seconds()
+        else:
+            d = 0.0
+        if d < 0:
+            d = 0.0
+        if d > 60 * 60 * 24:
+            if self.lines:
+                d = min(float(self.lines[-1].t), 60 * 60 * 24)
+            else:
+                d = 0.0
+        return d
 
     @property
     def deleted(self) -> bool:
@@ -310,9 +323,7 @@ class Session:
     def effective_state(self) -> str:
         if self.state in SESSION_STATES:
             return self.state
-        # Backward-compatible inference for legacy records.
         if self.endedAt is None:
-            # legacy active/interrupted unknown; treat as interrupted unless explicitly live elsewhere
             return SESSION_INTERRUPTED if (self.lines or self.hasAudio or self.notes) else SESSION_DRAFT
         return SESSION_COMPLETED
 
@@ -333,7 +344,6 @@ class Session:
              "voiceGuesses": {k: v.to_json() for k, v in self.voiceGuesses.items()} if self.voiceGuesses is not None else None,
              "sourceFile": self.sourceFile, "sourcePath": self.sourcePath, "importing": self.importing,
              "room": self.room}
-        # New fields: only emit when set to preserve byte-for-byte round trip of legacy records.
         if self.description:
             d["description"] = self.description
         if self.favorite:

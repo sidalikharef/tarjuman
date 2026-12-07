@@ -386,10 +386,22 @@ class Engine:
             raise ValueError("id is required")
         source_kind = str(params.get("sourceKind") or params.get("source") or "microphone")
         device = params.get("device")
-        s = self.controller.start(sid, source_kind=source_kind, device=device)
+        try:
+            s = self.controller.start(sid, source_kind=source_kind, device=device)
+        except Exception as e:
+            try:
+                sess = self.store.get(sid)
+                if sess and getattr(sess, "effective_state", None) in ("recording", "paused", "processing"):
+                    self.store.set_state(sid, "interrupted")
+            except Exception:
+                pass
+            raise
         if s is None:
             raise KeyError("meeting not found")
-        return _meeting_dict(s)
+        snap = _meeting_dict(s)
+        if snap.get("state") not in ("recording", "paused"):
+            raise RuntimeError("recording did not start")
+        return snap
 
     def meetings_pause(self, params: dict[str, Any]) -> dict[str, Any]:
         sid = str(params.get("id") or "")
