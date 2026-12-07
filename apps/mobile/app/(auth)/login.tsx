@@ -4,9 +4,10 @@ import { Pressable, Text, View } from "react-native";
 import { Screen, Title, Subtitle, Field, Button, Label } from "../../src/ui";
 import { useTheme, spacing } from "../../src/theme";
 import { useAuth } from "../../src/auth";
-import { t } from "../../src/i18n";
+import { useI18n } from "../../src/i18n";
 
 export default function Login() {
+  const { t, locale, rtl } = useI18n();
   const router = useRouter();
   const theme = useTheme();
   const login = useAuth((s) => s.login);

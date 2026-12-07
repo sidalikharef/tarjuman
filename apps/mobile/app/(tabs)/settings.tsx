@@ -6,9 +6,10 @@ import { Screen, Card, Title, Label, Button, Field } from "../../src/ui";
 import { useTheme, spacing } from "../../src/theme";
 import { useAuth } from "../../src/auth";
 import { api, apiBaseUrl } from "../../src/api";
-import { t, locale } from "../../src/i18n";
+import { useI18n, mobileLocaleMeta } from "../../src/i18n";
 
 export default function SettingsScreen() {
+  const { t, locale } = useI18n();
   const theme = useTheme();
   const router = useRouter();
   const user = useAuth((s) => s.user);
@@ -81,7 +82,7 @@ export default function SettingsScreen() {
           </View>
           <Pressable onPress={() => router.push("/language")}>
             <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <Text style={{ color: theme.text, flex: 1, fontWeight: "600" }}>{locale.toUpperCase()}</Text>
+              <Text style={{ color: theme.text, flex: 1, fontWeight: "600" }}>{mobileLocaleMeta[locale].nativeName}</Text>
               <ChevronRight color={theme.muted} size={18} />
             </View>
           </Pressable>
@@ -92,16 +93,16 @@ export default function SettingsScreen() {
             <Moon color={theme.accent} size={18} />
             <Label>{t("theme")}</Label>
           </View>
-          <Text style={{ color: theme.text }}>{theme.dark ? "Dark" : "Light"} · system</Text>
+          <Text style={{ color: theme.text }}>{theme.dark ? t("dark") : t("light")} · {t("system")}</Text>
         </Card>
 
         <Card style={{ gap: spacing.sm }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
             <KeyRound color={theme.accent} size={18} />
-            <Label>API keys</Label>
+            <Label>{t("apiKeys")}</Label>
           </View>
           <Field value={keyName} onChangeText={setKeyName} placeholder="mobile" autoCapitalize="none" />
-          <Button label={busy ? t("uploading") : "Create API key"} variant="ghost" onPress={createKey} disabled={busy || !access} />
+          <Button label={busy ? t("uploading") : t("createApiKey")} variant="ghost" onPress={createKey} disabled={busy || !access} />
           {createdKey ? (
             <Text selectable style={{ color: theme.success, fontSize: 12 }}>{createdKey}</Text>
           ) : null}

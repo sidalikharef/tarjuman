@@ -8,9 +8,10 @@ import { useTheme, spacing } from "../../src/theme";
 import { useAuth } from "../../src/auth";
 import { api } from "../../src/api";
 import { listMeetings } from "../../src/db";
-import { t } from "../../src/i18n";
+import { useI18n } from "../../src/i18n";
 
 export default function HomeScreen() {
+  const { t, locale, rtl } = useI18n();
   const theme = useTheme();
   const router = useRouter();
   const user = useAuth((s) => s.user);

@@ -1,216 +1,55 @@
 import { getLocales } from "expo-localization";
 import { I18nManager } from "react-native";
-import { supportedLanguages, t as sharedT, type SupportedLanguage } from "@tarjuman/i18n";
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+import { isRtlLocale, localeMeta, locales, normalizeLocale, type Locale } from "@tarjuman/i18n";
+export { isRtlLocale };
+import { Platform } from "react-native";
+import * as SecureStore from "expo-secure-store";
 
-type Lang = "en" | "fr" | "ar";
+export type MobileLocale = Locale;
+export const supportedLocales = locales;
+export const mobileLocaleMeta = localeMeta;
 
-const mobileMessages: Record<Lang, Record<string, string>> = {
-  en: {
-    welcomeTitle: "Meetings, understood in your language",
-    welcomeBody: "Record a meeting, get a transcript, a translation and clear notes.",
-    getStarted: "Get started",
-    haveAccount: "I already have an account",
-    createAccount: "Create account",
-    signIn: "Sign in",
-    email: "Email",
-    password: "Password",
-    name: "Name",
-    workspace: "Workspace name",
-    noAccount: "No account yet? Register",
-    home: "Home",
-    meetings: "Meetings",
-    record: "Record",
-    recordings: "Recordings",
-    settings: "Settings",
-    goodDay: "Good day",
-    quickRecord: "Start recording",
-    recentMeetings: "Recent meetings",
-    emptyMeetings: "No meetings yet. Record your first one.",
-    newMeeting: "New meeting",
-    title: "Title",
-    sourceLanguage: "Spoken language",
-    targetLanguage: "Translate to",
-    startRecording: "Start recording",
-    pause: "Pause",
-    resume: "Resume",
-    stop: "Stop",
-    elapsed: "Elapsed",
-    saveMeeting: "Save meeting",
-    discard: "Discard",
-    consentTitle: "Send recording for processing?",
-    consentBody: "This recording will be uploaded to the configured AI service for transcription, translation and notes. It is not processed on the device.",
-    consentAgree: "I agree, upload",
-    keepLocal: "Keep on device only",
-    transcript: "Transcript",
-    translation: "Translation",
-    notes: "AI notes",
-    playback: "Playback",
-    play: "Play",
-    pausePlayback: "Pause",
-    uploadQueue: "Upload queue",
-    pending: "Pending",
-    uploaded: "Uploaded",
-    failed: "Failed",
-    retry: "Retry",
-    account: "Account",
-    apiConnection: "API connection",
-    apiUrl: "API URL",
-    language: "Interface language",
-    theme: "Appearance",
-    logout: "Log out",
-    delete: "Delete",
-    details: "Meeting details",
-    noTranscript: "No transcript yet.",
-    noNotes: "No notes yet.",
-    generateNotes: "Generate notes",
-    translate: "Translate",
-    uploading: "Uploading…",
-    processing: "Processing…",
-    savedLocally: "Saved locally",
-  },
-  fr: {
-    welcomeTitle: "Les réunions, comprises dans votre langue",
-    welcomeBody: "Enregistrez une réunion, obtenez une transcription, une traduction et des notes claires.",
-    getStarted: "Commencer",
-    haveAccount: "J’ai déjà un compte",
-    createAccount: "Créer un compte",
-    signIn: "Se connecter",
-    email: "E-mail",
-    password: "Mot de passe",
-    name: "Nom",
-    workspace: "Nom de l’espace",
-    noAccount: "Pas encore de compte ? S’inscrire",
-    home: "Accueil",
-    meetings: "Réunions",
-    record: "Enregistrer",
-    recordings: "Enregistrements",
-    settings: "Réglages",
-    goodDay: "Bonjour",
-    quickRecord: "Démarrer l’enregistrement",
-    recentMeetings: "Réunions récentes",
-    emptyMeetings: "Aucune réunion. Enregistrez la première.",
-    newMeeting: "Nouvelle réunion",
-    title: "Titre",
-    sourceLanguage: "Langue parlée",
-    targetLanguage: "Traduire vers",
-    startRecording: "Démarrer",
-    pause: "Pause",
-    resume: "Reprendre",
-    stop: "Arrêter",
-    elapsed: "Durée",
-    saveMeeting: "Enregistrer la réunion",
-    discard: "Annuler",
-    consentTitle: "Envoyer l’enregistrement pour traitement ?",
-    consentBody: "Cet enregistrement sera envoyé au service IA configuré pour la transcription, la traduction et les notes. Il n’est pas traité sur l’appareil.",
-    consentAgree: "J’accepte, envoyer",
-    keepLocal: "Garder sur l’appareil",
-    transcript: "Transcription",
-    translation: "Traduction",
-    notes: "Notes IA",
-    playback: "Lecture",
-    play: "Lire",
-    pausePlayback: "Pause",
-    uploadQueue: "File d’envoi",
-    pending: "En attente",
-    uploaded: "Envoyé",
-    failed: "Échec",
-    retry: "Réessayer",
-    account: "Compte",
-    apiConnection: "Connexion API",
-    apiUrl: "URL de l’API",
-    language: "Langue de l’interface",
-    theme: "Apparence",
-    logout: "Se déconnecter",
-    delete: "Supprimer",
-    details: "Détails de la réunion",
-    noTranscript: "Pas encore de transcription.",
-    noNotes: "Pas encore de notes.",
-    generateNotes: "Générer les notes",
-    translate: "Traduire",
-    uploading: "Envoi…",
-    processing: "Traitement…",
-    savedLocally: "Enregistré localement",
-  },
-  ar: {
-    welcomeTitle: "اجتماعاتك، مفهومة بلغتك",
-    welcomeBody: "سجّل اجتماعًا واحصل على نص مكتوب وترجمة وملاحظات واضحة.",
-    getStarted: "ابدأ الآن",
-    haveAccount: "لدي حساب بالفعل",
-    createAccount: "إنشاء حساب",
-    signIn: "تسجيل الدخول",
-    email: "البريد الإلكتروني",
-    password: "كلمة المرور",
-    name: "الاسم",
-    workspace: "اسم مساحة العمل",
-    noAccount: "ليس لديك حساب؟ سجّل",
-    home: "الرئيسية",
-    meetings: "الاجتماعات",
-    record: "تسجيل",
-    recordings: "التسجيلات",
-    settings: "الإعدادات",
-    goodDay: "مرحبًا",
-    quickRecord: "ابدأ التسجيل",
-    recentMeetings: "أحدث الاجتماعات",
-    emptyMeetings: "لا توجد اجتماعات. سجّل أول اجتماع.",
-    newMeeting: "اجتماع جديد",
-    title: "العنوان",
-    sourceLanguage: "اللغة المنطوقة",
-    targetLanguage: "الترجمة إلى",
-    startRecording: "بدء التسجيل",
-    pause: "إيقاف مؤقت",
-    resume: "متابعة",
-    stop: "إيقاف",
-    elapsed: "المدة",
-    saveMeeting: "حفظ الاجتماع",
-    discard: "تجاهل",
-    consentTitle: "إرسال التسجيل للمعالجة؟",
-    consentBody: "سيُرفع هذا التسجيل إلى خدمة الذكاء الاصطناعي المُعدّة للنسخ والترجمة والملاحظات. لا تتم المعالجة على الجهاز.",
-    consentAgree: "أوافق، أرسل",
-    keepLocal: "احتفظ على الجهاز فقط",
-    transcript: "النص",
-    translation: "الترجمة",
-    notes: "ملاحظات الذكاء الاصطناعي",
-    playback: "التشغيل",
-    play: "تشغيل",
-    pausePlayback: "إيقاف مؤقت",
-    uploadQueue: "قائمة الرفع",
-    pending: "قيد الانتظار",
-    uploaded: "تم الرفع",
-    failed: "فشل",
-    retry: "إعادة المحاولة",
-    account: "الحساب",
-    apiConnection: "اتصال الواجهة البرمجية",
-    apiUrl: "عنوان الـ API",
-    language: "لغة الواجهة",
-    theme: "المظهر",
-    logout: "تسجيل الخروج",
-    delete: "حذف",
-    details: "تفاصيل الاجتماع",
-    noTranscript: "لا يوجد نص بعد.",
-    noNotes: "لا توجد ملاحظات بعد.",
-    generateNotes: "توليد الملاحظات",
-    translate: "ترجمة",
-    uploading: "جارٍ الرفع…",
-    processing: "جارٍ المعالجة…",
-    savedLocally: "محفوظ محليًا",
-  },
-};
+import { mobileMessages as M } from "@tarjuman/i18n";
+type Dict = Record<string, string>;
 
-function detect(): Lang {
-  const tag = getLocales()[0]?.languageCode ?? "en";
-  return tag === "fr" || tag === "ar" ? tag : "en";
+function detect(): Locale {
+  const tag = getLocales()[0]?.languageTag ?? getLocales()[0]?.languageCode ?? "en";
+  return normalizeLocale(tag);
 }
 
-export const locale: Lang = detect();
-export const isRTL = locale === "ar";
+const storage = createJSONStorage<{ locale: Locale }>(() => ({
+  getItem: async (name) => (Platform.OS === "web" ? (typeof localStorage === "undefined" ? null : localStorage.getItem(name)) : SecureStore.getItemAsync(name)),
+  setItem: async (name, value) => { if (Platform.OS === "web") { if (typeof localStorage !== "undefined") localStorage.setItem(name, value); } else await SecureStore.setItemAsync(name, value); },
+  removeItem: async (name) => { if (Platform.OS === "web") { if (typeof localStorage !== "undefined") localStorage.removeItem(name); } else await SecureStore.deleteItemAsync(name); },
+}));
 
-if (isRTL && !I18nManager.isRTL) {
-  I18nManager.allowRTL(true);
-  I18nManager.forceRTL(true);
+export const useLocaleStore = create<{ locale: Locale; setLocale: (l: Locale) => void }>()(persist((set) => ({
+  locale: detect(),
+  setLocale: (locale) => {
+    const rtl = isRtlLocale(locale);
+    if (I18nManager.isRTL !== rtl) {
+      I18nManager.allowRTL(rtl);
+      I18nManager.forceRTL(rtl);
+    }
+    set({ locale });
+  },
+}), { name: "tarjuman.locale", storage, partialize: (s) => ({ locale: s.locale }) }));
+
+export function tFor(locale: Locale, key: string): string {
+  return M[locale]?.[key] ?? M.en[key] ?? key;
 }
 
-export function t(key: string): string {
-  return mobileMessages[locale][key] ?? sharedT(locale as SupportedLanguage, key);
+export function useI18n() {
+  const locale = useLocaleStore((s) => s.locale);
+  const setLocale = useLocaleStore((s) => s.setLocale);
+  const t = (key: string) => tFor(locale, key);
+  return { locale, setLocale, t, rtl: isRtlLocale(locale), dir: (isRtlLocale(locale) ? "rtl" : "ltr") as "rtl" | "ltr" };
 }
 
-export const interfaceLanguages = supportedLanguages;
+// legacy compatibility for files not yet migrated
+export const locale: Locale = detect();
+export const isRTL = isRtlLocale(locale);
+export function t(key: string): string { return tFor(useLocaleStore.getState().locale, key); }
+export const interfaceLanguages = supportedLocales.map((code) => ({ code, label: localeMeta[code].nativeName, rtl: isRtlLocale(code) }));

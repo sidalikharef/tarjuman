@@ -7,9 +7,10 @@ import { Screen, Card, Pill, EmptyState, Field } from "../../src/ui";
 import { useTheme, spacing } from "../../src/theme";
 import { useAuth } from "../../src/auth";
 import { api } from "../../src/api";
-import { t } from "../../src/i18n";
+import { useI18n } from "../../src/i18n";
 
 export default function MeetingsScreen() {
+  const { t, locale, rtl } = useI18n();
   const theme = useTheme();
   const router = useRouter();
   const access = useAuth((s) => s.access);

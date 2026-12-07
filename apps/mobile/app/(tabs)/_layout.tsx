@@ -3,9 +3,10 @@ import { View } from "react-native";
 import { CalendarDays, FolderOpen, Home, Mic, Settings } from "lucide-react-native";
 import { useAuth } from "../../src/auth";
 import { useTheme } from "../../src/theme";
-import { t } from "../../src/i18n";
+import { useI18n } from "../../src/i18n";
 
 export default function TabsLayout() {
+  const { t, locale, rtl } = useI18n();
   const theme = useTheme();
   const user = useAuth((s) => s.user);
   if (!user) return <Redirect href="/welcome" />;

@@ -6,6 +6,7 @@ type Props = {
   src?: string | null;
   onTime?: (seconds: number) => void;
   seekTo?: number | null;
+  labels?: { noAudio: string; play: string; pause: string; loading: string };
 };
 
 function fmt(s: number) {
@@ -15,7 +16,7 @@ function fmt(s: number) {
   return `${m}:${String(sec).padStart(2, "0")}`;
 }
 
-export function AudioPlayer({ src, onTime, seekTo }: Props) {
+export function AudioPlayer({ src, onTime, seekTo, labels }: Props) {
   const box = useRef<HTMLDivElement | null>(null);
   const ws = useRef<WaveSurfer | null>(null);
   const [ready, setReady] = useState(false);
@@ -56,16 +57,17 @@ export function AudioPlayer({ src, onTime, seekTo }: Props) {
     ws.current.seekTo(Math.min(1, Math.max(0, seekTo / dur)));
   }, [seekTo, ready, dur]);
 
-  if (!src) return <div className="text-xs text-muted-foreground">No audio recording available.</div>;
+  const l = labels ?? { noAudio: "No audio recording available.", play: "Play", pause: "Pause", loading: "Loading waveform..." };
+  if (!src) return <div className="text-xs text-muted-foreground">{l.noAudio}</div>;
   return (
     <div className="rounded-xl border bg-card/60 p-3">
       <div ref={box} className="w-full" />
       <div className="mt-2 flex items-center gap-3">
         <Button size="sm" variant="secondary" onClick={() => ws.current?.playPause()} disabled={!ready}>
-          {playing ? "Pause" : "Play"}
+          {playing ? l.pause : l.play}
         </Button>
-        <div className="text-xs text-muted-foreground font-mono">{fmt(time)} / {fmt(dur)}</div>
-        {!ready ? <div className="text-xs text-muted-foreground">Loading waveform...</div> : null}
+        <div className="text-xs text-muted-foreground font-mono" dir="ltr">{fmt(time)} / {fmt(dur)}</div>
+        {!ready ? <div className="text-xs text-muted-foreground">{l.loading}</div> : null}
       </div>
     </div>
   );

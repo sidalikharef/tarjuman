@@ -9,11 +9,16 @@ type Props = {
   onChange: (md: string) => void;
   onSave: () => void;
   saving?: boolean;
+  placeholder?: string;
+  labels?: { bold: string; bullets: string; heading: string; save: string; saving: string };
 };
 
-export function NotesEditor({ value, onChange, onSave, saving }: Props) {
+const d = { bold: "Bold", bullets: "Bullets", heading: "Heading", save: "Save notes", saving: "Saving..." };
+
+export function NotesEditor({ value, onChange, onSave, saving, placeholder, labels }: Props) {
+  const l = labels ?? d;
   const editor = useEditor({
-    extensions: [StarterKit, Placeholder.configure({ placeholder: "AI notes will appear here. You can edit them..." })],
+    extensions: [StarterKit, Placeholder.configure({ placeholder: placeholder || "AI notes will appear here. You can edit them..." })],
     content: value || "",
     editorProps: {
       attributes: { class: "prose prose-invert max-w-none min-h-[320px] px-4 py-3 text-sm leading-6 focus:outline-none" },
@@ -32,11 +37,11 @@ export function NotesEditor({ value, onChange, onSave, saving }: Props) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-2 border-b px-3 py-2">
-        <Button size="sm" variant="secondary" onClick={() => editor?.chain().focus().toggleBold().run()}>Bold</Button>
-        <Button size="sm" variant="secondary" onClick={() => editor?.chain().focus().toggleBulletList().run()}>Bullets</Button>
-        <Button size="sm" variant="secondary" onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}>Heading</Button>
+        <Button size="sm" variant="secondary" onClick={() => editor?.chain().focus().toggleBold().run()}>{l.bold}</Button>
+        <Button size="sm" variant="secondary" onClick={() => editor?.chain().focus().toggleBulletList().run()}>{l.bullets}</Button>
+        <Button size="sm" variant="secondary" onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}>{l.heading}</Button>
         <div className="ml-auto" />
-        <Button size="sm" onClick={onSave} disabled={!!saving}>{saving ? "Saving..." : "Save notes"}</Button>
+        <Button size="sm" onClick={onSave} disabled={!!saving}>{saving ? l.saving : l.save}</Button>
       </div>
       <div className="flex-1 overflow-auto bg-card/20">
         <EditorContent editor={editor} />

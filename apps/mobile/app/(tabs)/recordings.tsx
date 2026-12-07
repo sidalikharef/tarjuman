@@ -8,9 +8,10 @@ import { useTheme, spacing } from "../../src/theme";
 import { useAuth } from "../../src/auth";
 import { listMeetings, listQueue } from "../../src/db";
 import { processUploadQueue } from "../../src/recordings";
-import { t } from "../../src/i18n";
+import { useI18n } from "../../src/i18n";
 
 export default function RecordingsScreen() {
+  const { t, locale, rtl } = useI18n();
   const theme = useTheme();
   const router = useRouter();
   const access = useAuth((s) => s.access);

@@ -13,7 +13,7 @@ import { useTheme, spacing } from "../../src/theme";
 import { useAuth } from "../../src/auth";
 import { persistRecording, processUploadQueue, queueMeetingUpload } from "../../src/recordings";
 import { saveMeeting, type LocalMeeting } from "../../src/db";
-import { t } from "../../src/i18n";
+import { useI18n } from "../../src/i18n";
 
 const languages = [
   { code: "en", name: "English" },
@@ -34,6 +34,7 @@ function clock(ms: number): string {
 }
 
 export default function RecordScreen() {
+  const { t, locale, rtl } = useI18n();
   const theme = useTheme();
   const access = useAuth((s) => s.access);
   const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true });
@@ -61,7 +62,7 @@ export default function RecordScreen() {
     setError(null);
     const perm = await requestRecordingPermissionsAsync();
     if (!perm.granted) {
-      setError("Microphone permission denied.");
+      setError(t("microphoneDenied"));
       return;
     }
     await recorder.prepareToRecordAsync();
@@ -93,14 +94,14 @@ export default function RecordScreen() {
 
   async function upload() {
     if (!meeting?.local_uri) {
-      setError("Recording file is not available.");
+      setError(t("fileUnavailable"));
       return;
     }
     setPhase("uploading");
     setProgress(t("uploading"));
     await queueMeetingUpload({ ...meeting, consent: 1 }, meeting.local_uri);
     if (!access) {
-      setError("Sign in to upload recordings.");
+      setError(t("signInToUpload"));
       setPhase("consent");
       return;
     }
@@ -109,7 +110,7 @@ export default function RecordScreen() {
     );
     const failed = results.find((r) => !r.ok);
     if (failed) {
-      setError(failed.error ?? "Upload failed");
+      setError(failed.error ?? t("uploadFailed"));
       setPhase("consent");
       return;
     }

@@ -9,9 +9,10 @@ import { useTheme, spacing } from "../../src/theme";
 import { useAuth } from "../../src/auth";
 import { api } from "../../src/api";
 import { getMeeting } from "../../src/db";
-import { t } from "../../src/i18n";
+import { useI18n } from "../../src/i18n";
 
 export default function MeetingDetails() {
+  const { t, locale, rtl } = useI18n();
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
   const router = useRouter();

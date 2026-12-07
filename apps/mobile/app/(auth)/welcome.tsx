@@ -3,9 +3,10 @@ import { StyleSheet, Text, View } from "react-native";
 import { AudioLines, ArrowRight } from "lucide-react-native";
 import { Screen, Title, Subtitle, Button } from "../../src/ui";
 import { useTheme, spacing, radius } from "../../src/theme";
-import { t } from "../../src/i18n";
+import { useI18n } from "../../src/i18n";
 
 export default function Welcome() {
+  const { t, locale, rtl } = useI18n();
   const router = useRouter();
   const theme = useTheme();
 
